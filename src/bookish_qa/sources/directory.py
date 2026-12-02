@@ -26,6 +26,15 @@ _FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 # Name-surrogate reparse tags: symbolic link and mount point (junction). Other reparse points
 # (for example cloud placeholders) are treated as ordinary entries.
 _NAME_SURROGATE_TAGS = frozenset({0xA000000C, 0xA0000003})
+_FILE_ATTRIBUTE_OFFLINE = 0x1000
+_FILE_ATTRIBUTE_RECALL_ON_OPEN = 0x40000
+_FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x400000
+_MAY_TRIGGER_RECALL = (
+    _FILE_ATTRIBUTE_REPARSE_POINT
+    | _FILE_ATTRIBUTE_OFFLINE
+    | _FILE_ATTRIBUTE_RECALL_ON_OPEN
+    | _FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
+)
 
 _PROBE_FLAGS = (
     os.O_RDONLY
@@ -55,6 +64,14 @@ def _is_link(st: os.stat_result) -> bool:
     if getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT:
         return getattr(st, "st_reparse_tag", 0) in _NAME_SURROGATE_TAGS
     return False
+
+
+def _may_trigger_recall(st: os.stat_result) -> bool:
+    """True for placeholder-like files (cloud/offline/other reparse points).
+
+    Opening such a file can make the OS download its content, so it is never opened.
+    """
+    return bool(getattr(st, "st_file_attributes", 0) & _MAY_TRIGGER_RECALL)
 
 
 def _probe_file(path: str, expected_size: int) -> str | None:
@@ -171,6 +188,9 @@ class DirSource:
         if stat.S_ISDIR(st.st_mode):
             return Entry(rel, EntryKind.DIRECTORY), True
         if stat.S_ISREG(st.st_mode):
+            if _may_trigger_recall(st):
+                # Not opened: avoids unintended cloud downloads. Listed with its reported size.
+                return Entry(rel, EntryKind.FILE, size=st.st_size), False
             error = _probe_file(child.path, st.st_size)
             return Entry(rel, EntryKind.FILE, size=st.st_size, error=error), False
         return Entry(rel, EntryKind.OTHER), False

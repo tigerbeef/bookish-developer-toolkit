@@ -408,3 +408,20 @@ def test_inaccessible_root_reports_reason_without_path(
         with pytest.raises(InputError, match="cannot access scan path: permission denied") as exc:
             DirSource(tmp_path)
     assert str(tmp_path) not in str(exc.value)
+
+
+@pytest.mark.parametrize("attr", [0x400, 0x1000, 0x40000, 0x400000])
+def test_placeholder_like_files_are_never_opened(
+    attr: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cloud/offline/other reparse-point files must not be opened (could trigger a download)."""
+    from bookish_qa.sources import directory as d
+
+    def boom(*_a: Any, **_k: Any) -> None:
+        raise AssertionError("probe must not run")
+
+    monkeypatch.setattr(d, "_probe_file", boom)
+    st = SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_size=7, st_file_attributes=attr)
+    child = SimpleNamespace(stat=lambda **_k: st, path="x")
+    entry, descend = d.DirSource._classify(child, "x")  # type: ignore[arg-type]
+    assert (entry.kind, entry.size, entry.error, descend) == (EntryKind.FILE, 7, None, False)
