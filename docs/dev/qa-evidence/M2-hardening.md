@@ -80,3 +80,20 @@ not a general mutation score.
 
 ## Local gates
 ruff, ruff format, mypy --strict clean; 288 passed, 6 skipped (platform-specific).
+
+## CI (GitHub Actions, authorized push of `m2/zip-source` only)
+Matrix: ubuntu/windows/macos x Python 3.11-3.14 (12 test jobs) + lint/type-check + build.
+
+| Commit | Run | Result |
+|---|---|---|
+| 8450177 (M2) / 6d54728 | earlier run | macOS jobs failed (unsorted rglob in a tripwire test); fixed |
+| 76f81a1 | https://github.com/tigerbeef/bookish-developer-toolkit/actions/runs/46815833481 | **failure**: mypy on Linux (`safefs._final_path` is Windows-only) and the POSIX skip policy rejected the new Windows-only skips. POSIX tests themselves: 286 passed, 8 skipped. |
+| 2f5cd33 | https://github.com/tigerbeef/bookish-developer-toolkit/actions/runs/46816156836 | **success**: all 14 jobs |
+
+Verified counts at 2f5cd33 (from CI annotations, POSIX jobs): ubuntu 3.11/3.12/3.13/3.14 and macOS
+3.11/3.12/3.13/3.14 each **286 passed, 8 skipped**; the 8 skips are exactly the Windows-only tests
+(1 junction in test_directory_source, 5 Windows path syntax + 1 junction + 1 handle verification in test_safefs);
+the CI step fails on any other skip. Windows jobs passed; their counts are not annotated (local Windows run:
+288 passed, 6 skipped). First POSIX execution of `safefs` code and the POSIX swap-race test: passed.
+Defects found by CI and fixed: mypy platform-specific attribute in a test; skip-policy too narrow.
+Note: committing this section triggers one more run on the docs-only commit.
