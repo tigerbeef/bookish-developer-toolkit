@@ -1,2 +1,57 @@
 # bookish-developer-toolkit
 Open-source tools for digital productivity, automation, and template development.
+
+## Bookish QA
+
+**Bookish QA** (`bookish-qa`) is a local-first, open-source quality assurance toolkit for digital
+products: templates, ebooks, software packages and downloadable bundles. It is being built to
+help creators and developers find problems *before* they release.
+
+> **Status: pre-alpha (milestone M0).** The repository scaffold, CI and project registers exist.
+> **There is no scanning functionality yet.** The first scanner arrives in milestone M1; see
+> [docs/dev/MILESTONES.md](docs/dev/MILESTONES.md). The package is not published on PyPI.
+
+### Design principles
+
+- **Read-only by default.** A scan never modifies, moves or deletes your files. Output is written
+  only when you explicitly ask for it, and never over an existing file or inside what you scan.
+- **Local-first.** Your files stay on your machine. The package contains no network code, and a
+  test enforces that it does not import networking modules.
+- **Safe archive inspection.** ZIP files are inspected in memory with strict, streamed resource
+  limits. They are never extracted.
+- **Zero runtime dependencies.** Standard library only (Python 3.11+), so it is easy to audit.
+- **Cross-platform.** Windows, macOS and Linux are first-class targets.
+
+### Planned for Phase 1 (v0.1.0)
+
+File and directory validation, ZIP inspection, SHA-256 duplicate detection, configurable rules,
+missing/empty file detection, manifest validation, and JSON and Markdown reports.
+Details: [docs/architecture.md](docs/architecture.md) and
+[docs/dev/MILESTONES.md](docs/dev/MILESTONES.md).
+
+### Try the M0 skeleton
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\bookish-qa --version
+```
+
+### Documentation
+
+| Document | Purpose |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Design, rule catalogue, exit codes |
+| [docs/threat-model.md](docs/threat-model.md) | Archive limits, output-path safety, threats |
+| [docs/research/competitive-analysis.md](docs/research/competitive-analysis.md) | Existing tools, sourced |
+| [docs/dev/](docs/dev/) | Development register, milestones, decision log, known limitations, QA evidence |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Contributing and vulnerability reporting |
+
+### License
+
+MIT. See [LICENSE](LICENSE).
+
+### Scope note
+
+Bookish QA is an independent project. It contains no proprietary Bookish Marketplace products,
+files, credentials or business assets, and none are used in its tests, fixtures or examples.

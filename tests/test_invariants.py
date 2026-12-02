@@ -1,0 +1,81 @@
+"""Repository-level invariants enforced from day one.
+
+* The package must not import networking modules (local-first guarantee).
+* The repository must not contain credential-like files or strings.
+
+These are tripwires, not a substitute for a dedicated secrets scanner.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+FORBIDDEN_MODULES = ("socket", "ssl", "http.client", "urllib.request", "ftplib", "smtplib")
+
+SKIP_DIRS = {
+    ".git", ".venv", "venv", "dist", "build", "node_modules",
+    ".mypy_cache", ".ruff_cache", ".pytest_cache", "htmlcov", "__pycache__",
+}  # fmt: skip
+FORBIDDEN_NAMES = re.compile(
+    r"^(\.env(\..*)?|id_rsa|id_ed25519|credentials\.json|.*\.(pem|key|p12|pfx))$"
+)
+# Patterns are assembled from fragments so this file never matches itself.
+SECRET_PATTERNS = (
+    re.compile("-----BEGIN " + r"(RSA |EC |OPENSSH |DSA )?" + "PRIVATE KEY-----"),
+    re.compile("AK" + "IA" + r"[0-9A-Z]{16}"),
+    re.compile("gh" + r"[pousr]_[A-Za-z0-9]{36,}"),
+    re.compile("sk" + r"-[A-Za-z0-9]{32,}"),
+)
+MAX_SCAN_BYTES = 1_000_000
+
+
+def _repo_files() -> list[Path]:
+    files: list[Path] = []
+    for path in REPO_ROOT.rglob("*"):
+        if any(part in SKIP_DIRS for part in path.relative_to(REPO_ROOT).parts):
+            continue
+        if path.is_file():
+            files.append(path)
+    return files
+
+
+def test_importing_cli_loads_no_network_modules() -> None:
+    code = (
+        "import sys, bookish_qa, bookish_qa.cli\n"
+        f"bad = [m for m in {FORBIDDEN_MODULES!r} if m in sys.modules]\n"
+        "sys.exit(','.join(bad) if bad else 0)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"network modules imported: {result.stderr.strip()}"
+
+
+def test_no_credential_like_files_in_repo() -> None:
+    offenders = [
+        str(p.relative_to(REPO_ROOT)) for p in _repo_files() if FORBIDDEN_NAMES.match(p.name)
+    ]
+    assert offenders == []
+
+
+def test_no_secret_like_strings_in_repo() -> None:
+    offenders: list[str] = []
+    for path in _repo_files():
+        if path.stat().st_size > MAX_SCAN_BYTES:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue  # binary or unreadable: out of scope for this tripwire
+        if any(pattern.search(text) for pattern in SECRET_PATTERNS):
+            offenders.append(str(path.relative_to(REPO_ROOT)))
+    assert offenders == []

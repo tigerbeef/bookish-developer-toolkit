@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Safety net: secrets and private material must never be committed
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials*.json
+
+# Safety net: proprietary assets live outside this repository (see ADR-006).
+# Fixtures are generated at test time; no archives are committed.
+/_private/
+/proprietary/
+/marketplace/
+*.zip
+*.7z
+*.rar
