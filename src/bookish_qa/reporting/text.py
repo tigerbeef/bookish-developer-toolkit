@@ -53,6 +53,12 @@ def render_text(
     else:
         lines.append("Inspection: INCOMPLETE - not everything could be verified:")
         lines.extend(f"  - {sanitize(reason)}" for reason in result.incomplete_reasons)
+    if result.manifest is not None:
+        m = result.manifest
+        detail = f"{len(m.entries)} files declared" if m.status == "loaded" else m.status.upper()
+        lines.append(f"Manifest: {m.status} ({detail})")
+    if result.disabled_rules:
+        lines.append("Rules disabled by configuration: " + ", ".join(result.disabled_rules))
     lines.append("")
     if not result.findings:
         lines.append("No findings.")

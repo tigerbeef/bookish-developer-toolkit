@@ -142,3 +142,31 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 ## ADR-030 - Detect files that change while being hashed
 - **Decision:** `sha256_contained` takes `expected_size` (the listed size) and compares it, and size/mtime before vs after the streamed read, with the bytes read; a mismatch raises `FileChangedError`, recorded as `unhashed` ("file changed while it was being hashed") and making the scan INCOMPLETE. No digest of a possibly mixed-version file is ever used.
 - **Why:** a duplicate verdict from a half-written file would be a silent wrong answer. The check costs two `fstat` calls on the open descriptor. Same-size same-mtime rewrites remain undetectable (KL-045, KL-051).
+
+## ADR-031 - Configuration is explicit, closed and ceiling-bounded
+- **Decision:** TOML is read only via `--config` (never discovered inside a scanned product), through `safefs`, <= 64 KiB, strict UTF-8, closed schema with `schema_version = 1`; unknown tables/keys and wrong types are errors (exit 2). Every limit has a hard ceiling enforced at the CLI/TOML boundary in `config.validate`, applied to the merged result so CLI flags cannot exceed it either. CLI options override the file; list options replace, not extend.
+- **Why:** a product that can change how it is judged defeats QA; no silent unbounded limits. Ceilings are not in the library scanner because existing tests use tiny limits (KL-057).
+
+## ADR-032 - Safety rules are re-gradable but not removable
+- **Decision:** BQ010, BQ100-102, BQ104-106, BQ108, BQ201 and BQ206 cannot be set to `off`; any rule that is off is listed in every report.
+- **Why:** a clean report must not be producible by silencing integrity checks, and a reader must be able to see what was not checked.
+
+## ADR-033 - Manifest schema v1 and the BQ201/BQ206 split
+- **Decision:** `{schema, schema_version, hash_algorithm, files:[{path,size,sha256}]}`; strict (duplicate keys, NaN, unknown keys, bool/float sizes, uppercase hashes rejected; <= 16 MiB, 1,000,000 entries). Structural/schema faults invalidate the whole manifest (BQ201, verification skipped, scan INCOMPLETE); per-entry path faults, duplicates and self-references (BQ206) exclude only those entries.
+- **Why:** a manifest that cannot be trusted structurally must not produce partial verdicts, while one bad path should not hide the rest.
+
+## ADR-034 - External manifests only; nothing in a manifest is opened by path
+- **Decision:** the manifest is a separate file (`--manifest` or `[manifest] path`); a manifest inside the product is not discovered and a manifest inside a ZIP is not read (KL-058). If it lies inside the scanned directory it is exempt from BQ203 and a declaration of it is BQ206.
+- **Why:** removes the self-reference and trust-the-product problems; entries are only compared to the inventory.
+
+## ADR-035 - `safeout` is the only writer; no `--force`
+- **Decision:** `manifest generate --output` is the only write in the package. Exclusive temp file, fsync, non-replacing publish (`os.link` POSIX / `os.rename` Windows), pinned parent handle on Windows, `O_NOFOLLOW` descriptor walk on POSIX, parent symlinks/junctions refused, output inside the source refused, name validation, cleanup on error. An invariant test enforces that only `safeout` creates files and only the CLI imports it.
+- **Why:** the threat model's `--force` was dropped: overwriting is the riskiest write and nothing requires it.
+
+## ADR-036 - Hashing reads exactly the listed size (KL-050)
+- **Decision:** `sha256_contained(..., expected_size)` reads at most `expected_size` bytes and compares size/mtime before and after; the budget is charged by listed size in (size, path) order, so total bytes read never exceed `hash_total_bytes`.
+- **Why:** removes the one-file overshoot and makes the budget a true bound.
+
+## ADR-037 - Generation refuses rather than emits a partial manifest
+- **Decision:** `manifest generate` fails (exit 3, nothing written) on any link/special file, entry error, unhashed file, unsafe or duplicate path, or damaged/limit-hit archive.
+- **Why:** a manifest that silently omits content would certify an incomplete product.

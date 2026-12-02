@@ -6,6 +6,21 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added (M4)
+- `--config FILE`: strict, closed-schema TOML configuration (explicit only, never discovered), with
+  hard ceilings on every limit, bounded glob patterns, and severity re-grading (`[rules.severity]`).
+  Safety rules cannot be turned off; disabled rules are listed in the report.
+- Manifest verification (`--manifest FILE`) for directories and ZIPs, rules BQ200-BQ206, and strict
+  manifest parsing (duplicate keys, NaN, unknown keys, bad hashes/sizes/paths rejected).
+- `bookish-qa manifest generate SOURCE --output FILE`: deterministic output; exclusive, atomic,
+  never overwrites, refuses output inside the source or through links; leaves no partial file.
+- Documentation: `docs/configuration.md`, `docs/manifest.md`; updated threat model.
+
+### Changed (M4)
+- The hashing budget is now a true bound (reads are limited to the listed size).
+- Incomplete-inspection wording covers manifest verification.
+- Exit codes are unchanged; code 2 also covers invalid configuration and code 3 refused output.
+
 ### Added (M2)
 - `bookish-qa scan bundle.zip`: read-only ZIP inspection with a dedicated bounded parser. Archives
   are never extracted or executed; limits apply to bytes actually streamed.

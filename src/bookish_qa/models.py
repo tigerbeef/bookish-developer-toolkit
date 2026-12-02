@@ -99,10 +99,44 @@ class Inventory:
 
 
 @dataclass(frozen=True, slots=True)
+class ManifestEntry:
+    path: str
+    size: int
+    sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class ManifestProblem:
+    """``code`` is ``BQ201`` (invalid manifest) or ``BQ206`` (unsafe, duplicate or self path)."""
+
+    code: str
+    message: str
+    path: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ManifestState:
+    """What was learned from the manifest. ``status``: ``missing`` | ``invalid`` | ``loaded``.
+
+    ``entries`` holds only declarations that passed every path and schema check; it is empty unless
+    the status is ``loaded``. ``self_path`` is the manifest's own scan-root-relative path when it
+    lives inside the scanned directory.
+    """
+
+    status: str
+    reason: str = ""
+    entries: tuple[ManifestEntry, ...] = ()
+    problems: tuple[ManifestProblem, ...] = ()
+    self_path: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ScanResult:
     inventory: Inventory
     findings: tuple[Finding, ...]
     incomplete_reasons: tuple[str, ...] = ()  # empty: every entry was fully inspected
+    disabled_rules: tuple[str, ...] = ()  # rules switched off by configuration (shown in reports)
+    manifest: ManifestState | None = None
 
     @property
     def complete(self) -> bool:

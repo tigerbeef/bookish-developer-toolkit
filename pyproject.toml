@@ -85,6 +85,11 @@ select = [
 "src/bookish_qa/sources/directory.py" = ["PTH"]
 "src/bookish_qa/sources/zip_source.py" = ["PTH"]
 "src/bookish_qa/scanner.py" = ["PTH"]
+"src/bookish_qa/safeout.py" = ["PTH"]
+"src/bookish_qa/manifest.py" = ["PTH"]
+"src/bookish_qa/manifest_gen.py" = ["PTH"]
+"src/bookish_qa/config_file.py" = ["PTH"]
+"src/bookish_qa/cli.py" = ["PTH"]
 
 [tool.mypy]
 python_version = "3.11"

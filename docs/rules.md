@@ -5,9 +5,10 @@ scan. **Planned** = documented design only; no code exists.
 
 All rules are pure functions over the inventory; they never touch the filesystem. The only stage that
 reads file contents is the duplicate-hashing stage for BQ005 (directories: `hashing.py` through
-`safefs`; ZIPs: SHA-256 computed while the entry is streamed for CRC verification). Severity is fixed;
-configurable severities arrive with TOML config in M4. Rules marked *opt-in* do nothing unless the
-policy is given on the command line (`--require`, `--allow`, `--max-file-size`; TOML in M4).
+`safefs`; ZIPs: SHA-256 computed while the entry is streamed for CRC verification). Default severities are
+listed below and can be re-graded in a configuration file (M4). Rules marked *opt-in* do nothing unless
+the policy is given on the command line or in the configuration (`--require`, `--allow`,
+`--max-file-size`, `--manifest`).
 
 ## Implemented (M1, directory scans)
 
@@ -134,10 +135,28 @@ component over 255 bytes; relative path over 260 characters; names not NFC-norma
 directories only, two entries that differ only by case or normalisation (archives use BQ105).
 Not detected: homoglyphs / mixed-script confusables (needs Unicode script data; KL-026).
 
-## Planned (not implemented)
+## Implemented (M4, manifests; directories and ZIPs)
 
-| Group | IDs | Milestone |
+Active only when a manifest is given (`--manifest FILE` or `[manifest] path`). Full schema and
+behaviour: [manifest.md](manifest.md).
+
+| Rule | Severity | Meaning |
 |---|---|---|
-| Manifest | BQ200-BQ206 | M4 |
+| BQ200 | error | Manifest missing or unreadable (nothing verified; scan incomplete) |
+| BQ201 | error | Manifest invalid: bad JSON, schema, types, hash or size (nothing verified; scan incomplete) |
+| BQ202 | error | Declared file not present as a regular file |
+| BQ203 | warning | File present but not declared (the manifest itself is exempt) |
+| BQ204 | error | SHA-256 differs (same size) |
+| BQ205 | error | Size differs (the file is not hashed) |
+| BQ206 | error | Unsafe, duplicate or self-referencing declaration (those entries are excluded) |
+
+Directory hashing for verification is selective: only declared files whose size matches are read,
+through `safefs`, inside the hashing budget; a file that cannot be hashed leaves the scan INCOMPLETE.
+
+## Configurable severities (M4)
+
+`[rules.severity]` in the configuration file re-grades any rule (`error`, `warning`, `info`) or turns
+it `off`. Protected rules (BQ010, BQ100, BQ101, BQ102, BQ104, BQ105, BQ106, BQ108, BQ201, BQ206) cannot
+be turned off. Disabled rules are listed in the report. See [configuration.md](configuration.md).
 
 See [architecture.md](architecture.md) and [threat-model.md](threat-model.md).

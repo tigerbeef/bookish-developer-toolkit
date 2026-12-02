@@ -94,6 +94,8 @@ FORBIDDEN_SOURCE_PATTERNS = (
 def test_package_source_contains_no_mutating_calls() -> None:
     offenders = []
     for path in SRC_ROOT.rglob("*.py"):
+        if path.name == "safeout.py":  # the single sanctioned writer; see the tests below
+            continue
         text = path.read_text(encoding="utf-8")
         for pattern in FORBIDDEN_SOURCE_PATTERNS:
             if pattern.search(text):
@@ -109,6 +111,7 @@ def test_os_open_is_only_used_with_read_only_probe_flags() -> None:
     )
     assert uses == [
         str(Path("src/bookish_qa/safefs.py")),
+        str(Path("src/bookish_qa/safeout.py")),
         str(Path("src/bookish_qa/sources/directory.py")),
         str(Path("src/bookish_qa/sources/zip_source.py")),
     ]
@@ -141,3 +144,21 @@ def test_content_reads_only_through_contained_or_archive_access() -> None:
     text = (SRC_ROOT / "safefs.py").read_text(encoding="utf-8")
     assert not re.search(r"(?<![\w.])open\(", text)
     assert "O_WRONLY" not in text and "O_RDWR" not in text and "O_CREAT" not in text
+
+
+def test_only_safeout_creates_files_and_only_the_cli_uses_it() -> None:
+    """The single writer is safeout.py, and only the CLI's `manifest generate` imports it."""
+    importers = sorted(
+        p.name
+        for p in SRC_ROOT.rglob("*.py")
+        if re.search(
+            r"^\s*(from|import)\s+bookish_qa\.safeout", p.read_text(encoding="utf-8"), re.M
+        )
+    )
+    assert importers == ["cli.py"]
+    scan_start = (SRC_ROOT / "cli.py").read_text(encoding="utf-8").index("def _run_scan")
+    scan_end = (SRC_ROOT / "cli.py").read_text(encoding="utf-8").index("def _run_generate")
+    assert (
+        "write_new_file"
+        not in (SRC_ROOT / "cli.py").read_text(encoding="utf-8")[scan_start:scan_end]
+    )

@@ -158,6 +158,7 @@ def test_registry_contains_exactly_the_implemented_rules() -> None:
     assert [r.rule_id for r in RULES] == [
         "BQ001", "BQ002", "BQ003", "BQ004", "BQ005", "BQ006", "BQ007", "BQ008", "BQ009", "BQ010",
         "BQ100", "BQ101", "BQ102", "BQ103", "BQ104", "BQ105", "BQ106", "BQ107", "BQ108",
+        "BQ200", "BQ201", "BQ202", "BQ203", "BQ204", "BQ205", "BQ206",
     ]  # fmt: skip
     assert len({r.rule_id for r in RULES}) == len(RULES)
 

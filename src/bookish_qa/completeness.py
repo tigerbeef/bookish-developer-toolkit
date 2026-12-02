@@ -9,15 +9,42 @@ from __future__ import annotations
 
 from collections import Counter
 
-from bookish_qa.models import Inventory
+from bookish_qa.models import EntryKind, Inventory, ManifestState
 
 
 def _plural(n: int, text: str) -> str:
     return f"{n} {text}"
 
 
-def incomplete_reasons(inv: Inventory) -> tuple[str, ...]:
+def _manifest_reasons(inv: Inventory, manifest: ManifestState) -> list[str]:
+    if manifest.status == "missing":
+        return ["the manifest could not be read, so verification was not performed (see BQ200)"]
+    if manifest.status == "invalid":
+        return ["the manifest is invalid, so verification was not performed (see BQ201)"]
+    declared = {e.path: e.size for e in manifest.entries}
+    unverified = sum(
+        1
+        for e in inv.entries
+        if e.kind is EntryKind.FILE
+        and e.sha256 is None
+        and e.unhashed is None  # directory files that failed to hash are already listed
+        and not e.error
+        and declared.get(e.path) == e.size
+    )
+    if unverified:
+        return [_plural(unverified, "declared files could not be hash-verified (see BQ204)")]
+    return []
+
+
+def incomplete_reasons(inv: Inventory, manifest: ManifestState | None = None) -> tuple[str, ...]:
     """Reasons the inspection was incomplete; an empty tuple means it was complete."""
+    reasons = _inventory_reasons(inv)
+    if manifest is not None:
+        reasons.extend(_manifest_reasons(inv, manifest))
+    return tuple(reasons)
+
+
+def _inventory_reasons(inv: Inventory) -> list[str]:
     reasons: list[str] = []
     if inv.source_kind == "directory":
         failed = sum(1 for e in inv.entries if e.error)
@@ -27,10 +54,12 @@ def incomplete_reasons(inv: Inventory) -> tuple[str, ...]:
         if unhashed:
             reasons.append(
                 _plural(
-                    unhashed, "files could not be hashed, so duplicate detection (BQ005) is partial"
+                    unhashed,
+                    "files could not be hashed, so hash-based checks "
+                    "(BQ005 duplicates, BQ204 manifest) are partial",
                 )
             )
-        return tuple(reasons)
+        return reasons
 
     codes = Counter(i.code for i in inv.issues)
     if codes["invalid"] or codes["unsupported"]:
@@ -71,4 +100,4 @@ def incomplete_reasons(inv: Inventory) -> tuple[str, ...]:
         reasons.append(_plural(special, "special entries (content not read)"))
     if nested:
         reasons.append(_plural(nested, "nested archives (content not scanned)"))
-    return tuple(reasons)
+    return reasons

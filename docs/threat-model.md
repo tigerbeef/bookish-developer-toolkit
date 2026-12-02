@@ -1,7 +1,7 @@
 # Threat model and safety requirements
 
 Inputs (folders, ZIPs, manifests, config) are untrusted. Requirements below are normative for
-M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; section 2 (output) is **design only**. Status after M2: **section 1 (archive limits) is implemented for ZIP scanning** (R-01 to R-09; the R-09 wall-clock budget is cooperative, see KL-032; content reads use `safefs`, see KL-015/KL-039) and tested with synthetic hostile fixtures.
+M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; section 2 (output) was design only until M4, which implements it (see section 2). Status after M2: **section 1 (archive limits) is implemented for ZIP scanning** (R-01 to R-09; the R-09 wall-clock budget is cooperative, see KL-032; content reads use `safefs`, see KL-015/KL-039) and tested with synthetic hostile fixtures.
 
 ## 1. Archive resource limits
 
@@ -19,15 +19,34 @@ M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after 
 
 ## 2. Output safety (all writes are explicit and opt-in)
 
-| ID | Requirement |
-|---|---|
-| O-01 | `scan` writes nothing unless `--output` is given. Reports otherwise go to stdout. |
-| O-02 | **No overwrite by default.** Existing output paths are refused. `--force` replaces only a regular file previously created as an output and never a scanned input. |
-| O-03 | **Never write over a source.** Refuse if the output path equals, or resolves (`samefile`) to, the scan target, the scanned archive, the manifest being verified, or any file in the inventory. |
-| O-04 | **Never write inside the scan target.** Refuse output paths located within a scanned directory (prevents contaminating the product and self-inclusion). |
-| O-05 | **No symlink traversal on output.** Refuse if the output path or any parent component is a symlink, junction or other reparse point. The parent directory must already exist; no implicit `mkdir -p`. |
-| O-06 | **Atomic, exclusive creation.** Write to a temporary file in the destination directory opened with exclusive-create semantics, then rename into place. Refuse non-regular targets (devices, FIFOs). |
-| O-07 | **Manifest self-reference.** `manifest generate` excludes its own output file from the inventory and never lists itself. When verifying, the manifest file is exempt from the "undeclared file" check, and a manifest entry that names the manifest itself is reported as BQ206. |
+**Status (M4): implemented in `bookish_qa/safeout.py`, the only module that creates files. `scan` never
+writes; the only writer is `manifest generate --output FILE`.** Refusals exit with code 3 and leave
+nothing behind. Platform notes: the Windows path is exercised by the local suite and by CI; the POSIX
+path (descriptor-relative, `O_NOFOLLOW`) runs in CI only, and its tests are skipped on Windows (KL-054).
+
+| ID | Requirement | M4 status |
+|---|---|---|
+| O-01 | `scan` writes nothing. The only write is `manifest generate --output`, and the destination is always explicit. | Implemented; an invariant test fails if any module other than `safeout` creates files or any module other than the CLI imports it. |
+| O-02 | **No overwrite.** Existing output paths are refused. | Implemented, **stricter than designed: there is no `--force`**. The pre-check, the exclusive temp file and the non-replacing publish (`os.link` on POSIX, `os.rename` on Windows) all refuse an existing target, so a creation race cannot replace a file either. |
+| O-03 | **Never write over a source.** | Implemented (the output may not equal, or be inside, the source; compared after resolving case and short names). |
+| O-04 | **Never write inside the scan target.** | Implemented: refused with "the output location is inside the scanned directory". For a ZIP source the output may not be the archive itself. |
+| O-05 | **No symlink traversal on output.** The parent must already exist; no implicit `mkdir -p`. | Implemented. POSIX: each component is opened with `O_NOFOLLOW` relative to the previous descriptor. Windows: the parent directory is opened as a pinned handle (no delete sharing, so it cannot be renamed or replaced while in use) and its final path must equal the requested one, which refuses junctions and symlinked parents. A symlinked parent (for example macOS `/tmp`) is refused; use the real path (KL-055). |
+| O-06 | **Atomic, exclusive creation.** | Implemented: a temporary file created `O_EXCL` in the destination directory (relative to the parent descriptor on POSIX), written, flushed and fsynced, then published without replacing. On any error the temporary file is removed, so no partial manifest remains. Filesystems without hard links are refused on POSIX rather than falling back to a replacing rename (KL-056). |
+| O-07 | **Manifest self-reference.** | Implemented differently from the design: only an *external* manifest is supported, so generation never includes its own output (it is refused inside the source). When verifying a manifest located inside the scanned directory, it is exempt from BQ203 and a declaration of it is BQ206. |
+| O-08 | **Output name validity** (new). | Implemented: the raw name is checked before normalisation; Windows-invalid characters, reserved device names, trailing dot or space, control characters and over-long names are refused. |
+
+## 2a. Configuration and manifest inputs (new in M4)
+
+| ID | Requirement | Status |
+|---|---|---|
+| C-01 | The configuration file is untrusted: explicit `--config` only (never discovered), read through `safefs` (no links), at most 64 KiB, strict UTF-8, closed schema (unknown tables and keys rejected), exact types. | Implemented |
+| C-02 | Every limit has a hard ceiling applied at the CLI/TOML boundary (`config.validate`). Limits cannot be disabled; time budgets cannot be removed. | Implemented (library callers may use smaller test limits; ceilings are not enforced for them, KL-057) |
+| C-03 | Glob patterns are bounded in count, length, segments, `**` use and wildcards per segment (KL-049). | Implemented |
+| C-04 | Safety rules cannot be set to `off`; disabled rules are always listed in the report. | Implemented |
+| M-01 | The manifest is untrusted: read through `safefs`, at most 16 MiB and 1,000,000 entries, strict UTF-8, duplicate keys, `NaN`/`Infinity`, unknown keys and wrong types rejected, with the same validation for directory and ZIP inputs. | Implemented |
+| M-02 | Manifest paths are validated as relative, `/`-separated, traversal-free names; duplicates and self-references are rejected (BQ206). Nothing in a manifest is ever opened by path: entries are only compared with the inventory. | Implemented |
+| M-03 | The total hashing budget is never exceeded: each read is limited to the listed size, so total bytes read are at most `hash_total_bytes` (KL-050). A file that grows or changes during hashing is reported unhashed. | Implemented |
+| M-04 | An inspection that could not verify the manifest (missing, invalid, unreadable) or could not hash a file is reported INCOMPLETE, never as a clean pass. | Implemented |
 
 ## 3. Input traversal safety
 

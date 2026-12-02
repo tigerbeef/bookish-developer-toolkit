@@ -168,7 +168,7 @@ def test_hash_size_cap_is_reported_as_incomplete(tmp_path: Path) -> None:
     _dup_tree(tmp_path)
     result = scan_directory(tmp_path, ScanConfig(hash_max_bytes=50))
     assert not result.complete
-    assert any("duplicate detection" in r for r in result.incomplete_reasons)
+    assert any("hash-based checks" in r for r in result.incomplete_reasons)
     assert [e.unhashed for e in result.inventory.entries] == [
         "file over the hashing size limit"
     ] * 2
@@ -454,7 +454,10 @@ def test_unhashed_file_exit_codes(
     monkeypatch.setattr(hashing, "sha256_contained", fail)
     assert main(["scan", str(tmp_path)]) == 0  # incomplete alone does not fail the default gate...
     out = capsys.readouterr().out
-    assert "INCOMPLETE" in out and "duplicate detection (BQ005) is partial" in out
+    assert (
+        "INCOMPLETE" in out
+        and "hash-based checks (BQ005 duplicates, BQ204 manifest) are partial" in out
+    )
     assert "PASS" not in out.replace(
         "PASS (INCOMPLETE", ""
     )  # ...but is never shown as a clean pass

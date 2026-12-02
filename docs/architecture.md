@@ -19,14 +19,28 @@ CLI (argparse) → Config → Scanner
   behave identically.
 - Python 3.11+, standard library only (ADR-001).
 
+## M4 additions
+
+```
+CLI → config_file (TOML, closed schema) → config.validate (ceilings) → ScanConfig
+scan:      Scanner → inventory → hashing (safefs, exact reads, budget) → manifest.load/parse
+           → rules (pure; severity overrides, "off") → completeness → report
+manifest generate: Scanner(all_files) → manifest_gen.build_manifest (refuses on any gap)
+           → safeout.write_new_file (the only writer; exclusive, atomic, never overwrites)
+```
+
+Exit codes are unchanged and backward compatible; code 2 now also covers invalid configuration and
+code 3 also covers refused or failed manifest output. Details: [configuration.md](configuration.md),
+[manifest.md](manifest.md).
+
 ## Exit codes (stable contract)
 
 | Code | Meaning |
 |---|---|
-| 0 | Scan completed; no findings at or above `--fail-on` |
-| 1 | Findings at or above `--fail-on` |
+| 0 | Scan completed; no findings at or above `--fail-on` (an incomplete inspection is labelled but still 0 unless `--require-complete`) |
+| 1 | Findings at or above `--fail-on`, or incomplete with `--require-complete` |
 | 2 | Usage error or invalid configuration |
-| 3 | Unreadable input, refused unsafe output path, or internal error |
+| 3 | Unreadable input, refused unsafe output path, generation refused, or internal error |
 
 ## Rule catalogue (planned)
 

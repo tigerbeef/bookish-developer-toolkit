@@ -7,7 +7,7 @@ import contextlib
 import hashlib
 import os
 import stat
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +20,7 @@ _MUTATORS = (
 )  # fmt: skip
 
 
-def make_tree(root: Path, files: dict[str, bytes | None]) -> None:
+def make_tree(root: Path, files: Mapping[str, bytes | None]) -> None:
     """Create files (bytes) and directories (``None`` value, path should end with ``/``)."""
     for rel, content in files.items():
         target = root / rel

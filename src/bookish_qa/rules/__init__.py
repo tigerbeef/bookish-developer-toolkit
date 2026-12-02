@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from bookish_qa.config import ScanConfig
-from bookish_qa.models import Finding, Inventory, Severity
-from bookish_qa.rules import archive, files
+from bookish_qa.models import Finding, Inventory, ManifestState, Severity
+from bookish_qa.rules import archive, files, manifest
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,6 +18,7 @@ class Rule:
     check: Callable[..., Iterator[Finding]]  # (inventory) or, if ``configured``, (inventory, cfg)
     sources: frozenset[str] = frozenset({"directory", "zip"})  # inventory kinds it applies to
     configured: bool = False
+    needs_manifest: bool = False  # check(inventory, manifest_state); runs only with a manifest
 
 
 _DIR = frozenset({"directory"})
@@ -46,15 +47,49 @@ RULES: tuple[Rule, ...] = (
     Rule("BQ106", "Special entry", Severity.ERROR, archive.bq106_special_entries, _ZIP),
     Rule("BQ107", "Nested archive", Severity.WARNING, archive.bq107_nested_archive, _ZIP),
     Rule("BQ108", "Invalid ZIP structure", Severity.ERROR, archive.bq108_invalid_zip, _ZIP),
+    Rule("BQ200", "Manifest missing", Severity.ERROR, manifest.bq200_missing, needs_manifest=True),
+    Rule("BQ201", "Manifest invalid", Severity.ERROR, manifest.bq201_invalid, needs_manifest=True),
+    Rule("BQ202", "Declared file missing", Severity.ERROR, manifest.bq202_declared_missing,
+         needs_manifest=True),
+    Rule("BQ203", "Undeclared file", Severity.WARNING, manifest.bq203_undeclared,
+         needs_manifest=True),
+    Rule("BQ204", "Hash mismatch", Severity.ERROR, manifest.bq204_hash_mismatch,
+         needs_manifest=True),
+    Rule("BQ205", "Size mismatch", Severity.ERROR, manifest.bq205_size_mismatch,
+         needs_manifest=True),
+    Rule("BQ206", "Unsafe, duplicate or self-referencing manifest path", Severity.ERROR,
+         manifest.bq206_unsafe_paths, needs_manifest=True),
 )  # fmt: skip
 
 
-def run_rules(inventory: Inventory, cfg: ScanConfig | None = None) -> list[Finding]:
+def disabled_rules(cfg: ScanConfig) -> tuple[str, ...]:
+    """Rule ids configuration has switched off (reports always say so)."""
+    return tuple(rule_id for rule_id, level in cfg.severities if level == "off")
+
+
+def run_rules(
+    inventory: Inventory, cfg: ScanConfig | None = None, manifest: ManifestState | None = None
+) -> list[Finding]:
     config = cfg or ScanConfig()
+    levels = dict(config.severities)
     findings: list[Finding] = []
     for rule in RULES:
         if inventory.source_kind not in rule.sources:
             continue
-        found = rule.check(inventory, config) if rule.configured else rule.check(inventory)
-        findings.extend(found)
+        if rule.needs_manifest:
+            if manifest is None:
+                continue
+            found = rule.check(inventory, manifest)
+        elif rule.configured:
+            found = rule.check(inventory, config)
+        else:
+            found = rule.check(inventory)
+        level = levels.get(rule.rule_id)
+        if level == "off":
+            continue
+        if level is None:
+            findings.extend(found)
+        else:
+            severity = Severity.parse(level)
+            findings.extend(replace(f, severity=severity) for f in found)
     return sorted(findings, key=Finding.sort_key)

@@ -149,9 +149,59 @@ if sys.platform == "win32":
         n = _k32.GetFinalPathNameByHandleW(handle, buf, 32768, 0)
         return buf.value if 0 < n < 32768 else None
 
-    def _create(path: str, access: int, flags: int) -> int | None:
-        h = _k32.CreateFileW(path, access, _SHARE_ALL, None, _OPEN_EXISTING, flags, None)
+    def _create(path: str, access: int, flags: int, share: int = _SHARE_ALL) -> int | None:
+        h = _k32.CreateFileW(path, access, share, None, _OPEN_EXISTING, flags, None)
         return None if h is None or h == _INVALID else int(h)
+
+    _k32.GetLongPathNameW.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+    _k32.GetLongPathNameW.restype = wintypes.DWORD
+
+    def _long_form(path: str) -> str:
+        """``path`` with 8.3 short names expanded (links and junctions are *not* resolved)."""
+        buf = ctypes.create_unicode_buffer(32768)
+        n = _k32.GetLongPathNameW(path, buf, 32768)
+        return buf.value if 0 < n < 32768 else path
+
+    _LIST_DIRECTORY = 0x1
+    _SHARE_READ_WRITE = 0x3  # no FILE_SHARE_DELETE: the directory (and so its ancestors) cannot
+    # be renamed, replaced or deleted while the handle is open
+
+    def pin_directory(path: str) -> tuple[int, str]:
+        """Open ``path`` as a directory that others cannot rename or delete; verify it.
+
+        Returns ``(handle, final_path)``; the caller closes the handle with :func:`close_handle`.
+        Raises :class:`ContainmentError` if the path is not a plain directory reached without any
+        link, junction or 8.3 alias (its final path must equal the normalised input).
+        """
+        h = _create(
+            path,
+            _LIST_DIRECTORY | _READ_ATTRIBUTES,
+            _FLAG_BACKUP_SEMANTICS | _FLAG_OPEN_REPARSE_POINT,
+            _SHARE_READ_WRITE,
+        )
+        if h is None:
+            raise ContainmentError("refused: cannot open the directory")
+        try:
+            info = _ByHandleInfo()
+            if not _k32.GetFileInformationByHandle(h, ctypes.byref(info)):
+                raise ContainmentError("refused: cannot inspect the directory")
+            if info.attributes & _ATTR_REPARSE or not info.attributes & _ATTR_DIRECTORY:
+                raise ContainmentError("refused: not a plain directory (link or junction)")
+            final = _final_path(h)
+            if final is None:
+                raise ContainmentError("refused: cannot determine the directory")
+            clean = final[4:] if final.startswith("\\\\?\\") else final
+            if os.path.normcase(os.path.normpath(clean)) != os.path.normcase(
+                os.path.normpath(_long_form(path))
+            ):
+                raise ContainmentError("refused: a parent directory is a link, junction or alias")
+        except BaseException:
+            _k32.CloseHandle(h)
+            raise
+        return h, clean
+
+    def close_handle(handle: int) -> None:
+        _k32.CloseHandle(handle)
 
     def _open_windows(root: str, parts: tuple[str, ...], hook: Callable[[int], None] | None) -> int:
         del hook
@@ -228,28 +278,60 @@ def sha256_contained(
     max_bytes: int | None = None,
     expected_size: int | None = None,
 ) -> str:
-    """SHA-256 of a contained file, streamed in 64 KiB chunks (used by M3 duplicate detection).
+    """SHA-256 of a contained file, streamed in 64 KiB chunks.
 
-    If ``expected_size`` is given, or the file's size or mtime differs between the start and the end
-    of the read, :class:`FileChangedError` is raised instead of returning a digest of content that
-    may be a mixture of versions. A same-size, same-mtime rewrite cannot be detected (KL-045).
+    With ``expected_size`` (what the inventory recorded) at most that many bytes are ever read, so
+    a file that grows cannot make the caller read more than it budgeted for (KL-050); growth,
+    shrinkage or a changed mtime is then reported as :class:`FileChangedError` from the descriptor's
+    ``fstat`` before and after the read. Without it, ``max_bytes`` bounds the read (one byte past
+    the limit is read to detect overflow) and size/mtime changes are still detected. A same-size,
+    same-mtime rewrite cannot be detected (KL-045).
     """
     fd = open_contained(root, rel)
     digest = hashlib.sha256()
     total = 0
     with os.fdopen(fd, "rb") as fh:
         before = os.fstat(fh.fileno())
-        while chunk := fh.read(_CHUNK):
+        while True:
+            if expected_size is not None:
+                want = min(_CHUNK, expected_size - total)
+            elif max_bytes is not None:
+                want = min(_CHUNK, max_bytes - total + 1)
+            else:
+                want = _CHUNK
+            if want <= 0:
+                break
+            chunk = fh.read(want)
+            if not chunk:
+                break
             total += len(chunk)
             if max_bytes is not None and total > max_bytes:
                 raise LimitError("file exceeds the hashing size limit")
             digest.update(chunk)
         after = os.fstat(fh.fileno())
     if (
-        (expected_size is not None and total != expected_size)
+        (expected_size is not None and (total != expected_size or after.st_size != expected_size))
         or before.st_size != after.st_size
         or before.st_mtime_ns != after.st_mtime_ns
         or total != after.st_size
     ):
         raise FileChangedError("file changed while it was being hashed")
     return digest.hexdigest()
+
+
+def read_contained(root: str | os.PathLike[str], rel: str, max_bytes: int) -> bytes:
+    """Whole contents of a small contained file (config, manifest); never more than ``max_bytes``.
+
+    Raises :class:`LimitError` if the file is larger, :class:`FileChangedError` if it changed while
+    being read, and the same containment errors as :func:`open_contained`.
+    """
+    fd = open_contained(root, rel)
+    with os.fdopen(fd, "rb") as fh:
+        before = os.fstat(fh.fileno())
+        data = fh.read(max_bytes + 1)
+        after = os.fstat(fh.fileno())
+    if len(data) > max_bytes:
+        raise LimitError("file is larger than the allowed size")
+    if before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns:
+        raise FileChangedError("file changed while it was being read")
+    return data

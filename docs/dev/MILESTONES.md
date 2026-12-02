@@ -39,8 +39,10 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] dbe84a4 (closing review) CI: run 46941693098, 14/14 green; M3 closed
 
 ## M4 — Config and manifest
-- [ ] TOML config (strict schema); manifest schema + BQ200–BQ206; `manifest generate`
-- [ ] Output-safety rules O-01..O-07 implemented and tested
+- [x] TOML config (strict schema, ceilings, pattern limits); manifest schema + BQ200–BQ206; `manifest generate`
+- [x] Output-safety rules O-01..O-08 implemented and tested (Windows locally; POSIX branch pending CI, KL-054)
+- [x] KL-049 and KL-050 resolved
+- [ ] CI for M4 (branch not pushed; awaiting authorization)
 
 ## M5 — Reports and CLI
 - [ ] JSON schema + Markdown renderer; golden-file tests; full CLI
