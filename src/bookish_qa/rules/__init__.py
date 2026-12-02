@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
+from bookish_qa.config import ScanConfig
 from bookish_qa.models import Finding, Inventory, Severity
 from bookish_qa.rules import archive, files
 
@@ -14,8 +15,9 @@ class Rule:
     rule_id: str
     title: str
     default_severity: Severity  # BQ004 also emits ERROR for sensitive names
-    check: Callable[[Inventory], Iterator[Finding]]
+    check: Callable[..., Iterator[Finding]]  # (inventory) or, if ``configured``, (inventory, cfg)
     sources: frozenset[str] = frozenset({"directory", "zip"})  # inventory kinds it applies to
+    configured: bool = False
 
 
 _DIR = frozenset({"directory"})
@@ -24,7 +26,15 @@ _ZIP = frozenset({"zip"})
 RULES: tuple[Rule, ...] = (
     Rule("BQ001", "Empty file", Severity.WARNING, files.bq001_empty_file),
     Rule("BQ002", "Empty directory", Severity.INFO, files.bq002_empty_directory),
+    Rule(
+        "BQ003", "Missing required file", Severity.ERROR, files.bq003_missing_required,
+        configured=True,
+    ),
     Rule("BQ004", "Forbidden or sensitive file", Severity.WARNING, files.bq004_forbidden_files),
+    Rule("BQ005", "Duplicate content", Severity.WARNING, files.bq005_duplicates),
+    Rule("BQ006", "Unexpected file", Severity.WARNING, files.bq006_unexpected, configured=True),
+    Rule("BQ007", "File too large", Severity.WARNING, files.bq007_size, configured=True),
+    Rule("BQ008", "Portability", Severity.WARNING, files.bq008_portability),
     Rule("BQ009", "Link or special file", Severity.WARNING, files.bq009_links_and_special, _DIR),
     Rule("BQ010", "Entry could not be inspected", Severity.ERROR, files.bq010_unreadable, _DIR),
     Rule("BQ100", "Unsafe entry path", Severity.ERROR, archive.bq100_unsafe_path, _ZIP),
@@ -39,10 +49,12 @@ RULES: tuple[Rule, ...] = (
 )  # fmt: skip
 
 
-def run_rules(inventory: Inventory) -> list[Finding]:
+def run_rules(inventory: Inventory, cfg: ScanConfig | None = None) -> list[Finding]:
+    config = cfg or ScanConfig()
     findings: list[Finding] = []
     for rule in RULES:
         if inventory.source_kind not in rule.sources:
             continue
-        findings.extend(rule.check(inventory))
+        found = rule.check(inventory, config) if rule.configured else rule.check(inventory)
+        findings.extend(found)
     return sorted(findings, key=Finding.sort_key)

@@ -125,3 +125,16 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 
 ## ADR-025 - Ratio limit unchanged
 - **Decision:** keep 100:1 above 1 MiB and document the false-positive class (KL-038) rather than weaken bomb detection.
+
+## ADR-026 - Hashing is a separate stage; rules stay pure
+- **Decision:** `hashing.py` runs between inventory and rules and annotates entries (`sha256`, `unhashed`); rules never read files. Directories hash only same-size candidates through `safefs`; ZIP hashes come from the verified stream.
+- **Why:** keeps rules testable without a filesystem and keeps every content read on the contained path (ADR-024).
+
+## ADR-027 - Policy rules are opt-in via CLI until M4
+- **Decision:** BQ003/BQ006/BQ007 do nothing without `--require/--allow/--max-file-size`; the same `ScanConfig` fields will be filled from TOML in M4. No invented defaults for what a product "must" contain.
+
+## ADR-028 - Own glob matcher
+- **Decision:** `fnmatch` lets `*` cross `/` and `pathlib.match` semantics vary by Python version, so `globs.py` defines one behaviour (segment-wise, `**`, case-sensitive) using DP, linear in pattern x path. Found during testing: the first, recursive version was exponential on repeated `**`.
+
+## ADR-029 - Unhashed is incomplete, not an error
+- **Decision:** a file that cannot be hashed (cap, budget, containment refusal, read error) is recorded and makes the scan INCOMPLETE, rather than raising BQ010 or being skipped, so a large legitimate file cannot fail the default gate while a gap is still never presented as a pass.

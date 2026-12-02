@@ -111,7 +111,7 @@ def test_scan_file_path_is_input_error(tmp_path: Path, capsys: pytest.CaptureFix
 def test_internal_error_maps_to_exit_3(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def boom(_path: str) -> None:
+    def boom(*_a: object) -> None:
         raise RuntimeError("/private/path/leak")
 
     monkeypatch.setattr(cli_module, "scan_path", boom)
@@ -126,7 +126,7 @@ def test_internal_error_maps_to_exit_3(
 def test_debug_env_prints_traceback(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def boom(_path: str) -> None:
+    def boom(*_a: object) -> None:
         raise RuntimeError("boom")
 
     monkeypatch.setattr(cli_module, "scan_path", boom)

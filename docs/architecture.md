@@ -32,7 +32,7 @@ CLI (argparse) → Config → Scanner
 
 | Group | IDs |
 |---|---|
-| Files (BQ001, BQ002, BQ004, BQ009, BQ010 implemented) | BQ001 empty file · BQ002 empty dir · BQ003 missing required · BQ004 forbidden junk · BQ005 SHA-256 duplicates · BQ006 unexpected file · BQ007 size limits · BQ008 portability · BQ009 symlink/reparse point/special file · BQ010 entry could not be inspected |
+| Files (BQ001-BQ010 implemented; BQ003/BQ006/BQ007 are opt-in) | BQ001 empty file · BQ002 empty dir · BQ003 missing required · BQ004 forbidden junk · BQ005 SHA-256 duplicates · BQ006 unexpected file · BQ007 size limits · BQ008 portability · BQ009 symlink/reparse point/special file · BQ010 entry could not be inspected |
 | Archive | BQ100 unsafe path · BQ101 ratio · BQ102 count/size limits · BQ103 encrypted · BQ104 corrupt CRC · BQ105 duplicate names · BQ106 special entry · BQ107 nested archive · BQ108 invalid ZIP · BQ109 unsupported compression · BQ110 overlapping entries · BQ111 oversized metadata |
 | Manifest | BQ200 missing · BQ201 invalid · BQ202 declared file missing · BQ203 undeclared · BQ204 hash mismatch · BQ205 size mismatch · BQ206 unsafe/duplicate/self-referencing path |
 

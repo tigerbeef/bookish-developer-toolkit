@@ -3,8 +3,11 @@
 Status legend: **Implemented** = registered in `bookish_qa.rules.RULES`, tested, runs on every
 scan. **Planned** = documented design only; no code exists.
 
-All rules are pure functions over the inventory. They never read file contents. Severity is fixed
-in M1; configurable severities arrive with TOML config in M4.
+All rules are pure functions over the inventory; they never touch the filesystem. The only stage that
+reads file contents is the duplicate-hashing stage for BQ005 (directories: `hashing.py` through
+`safefs`; ZIPs: SHA-256 computed while the entry is streamed for CRC verification). Severity is fixed;
+configurable severities arrive with TOML config in M4. Rules marked *opt-in* do nothing unless the
+policy is given on the command line (`--require`, `--allow`, `--max-file-size`; TOML in M4).
 
 ## Implemented (M1, directory scans)
 
@@ -98,11 +101,42 @@ BQ109-BQ111 from the original catalogue are **folded into BQ108/BQ102 in M2** (u
 overlap, oversized metadata). A file that does not look like a ZIP at all is not a finding: it is
 an input error (exit code 3).
 
+## Implemented (M3, directories and ZIPs)
+
+### BQ003 - Missing required file - error (opt-in: `--require GLOB`, repeatable)
+Each pattern must match at least one *file* (a directory does not satisfy it). Scan-level finding.
+Globs are matched against the whole scan-root-relative path, case-sensitively: `*`, `?`, `[..]` never
+cross `/`; a `**` segment matches zero or more directories. `README.md` is the root file only;
+`**/README.md` is one anywhere.
+
+### BQ005 - Duplicate content - warning
+Files with identical SHA-256. The first path in sort order is the original; every other path is
+reported. Empty files are excluded (BQ001). Directories: only files sharing a size with another file
+are hashed, always through `safefs.sha256_contained` (links are never followed), under a per-file
+(1 GiB) and total (4 GiB) byte budget. ZIPs: the hash is taken from the verified stream, so an entry
+with a bad CRC, wrong size or unsupported method is never hashed. Anything that could not be hashed
+makes the scan INCOMPLETE ("duplicate detection is partial"); it is never silently skipped.
+Hard links to one inode are reported as duplicates (KL-044).
+
+### BQ006 - Unexpected file - warning (opt-in: `--allow GLOB`, repeatable)
+If any allow pattern is given, every file must match one of them.
+
+### BQ007 - File too large - warning (opt-in: `--max-file-size SIZE`)
+Files strictly larger than SIZE bytes (suffix K/M/G = powers of 1024). ZIP entries use the declared size.
+
+### BQ008 - Portability - warning (info for a long path alone)
+One finding per entry listing every problem: reserved Windows device names (CON, PRN, AUX, NUL,
+COM1-9, LPT1-9 incl. superscript digits, with or without extension); characters invalid on Windows
+(`<>:"|?*`, control characters; backslash too in directory scans, where BQ100 does not apply);
+trailing space or dot; invisible, bidirectional-control or unassigned characters; undecodable bytes;
+component over 255 bytes; relative path over 260 characters; names not NFC-normalised; and, for
+directories only, two entries that differ only by case or normalisation (archives use BQ105).
+Not detected: homoglyphs / mixed-script confusables (needs Unicode script data; KL-026).
+
 ## Planned (not implemented)
 
 | Group | IDs | Milestone |
 |---|---|---|
-| Files | BQ003 missing required file - BQ005 SHA-256 duplicates - BQ006 unexpected file - BQ007 size limits - BQ008 portability | M3 |
 | Manifest | BQ200-BQ206 | M4 |
 
 See [architecture.md](architecture.md) and [threat-model.md](threat-model.md).

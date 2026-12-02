@@ -23,3 +23,4 @@ Chronological record of changes. One row per change set. Evidence links point to
 | DR-0016 | 2026-12-02 | M2-hardening | Completeness model, `--require-complete`, time budget, unsupported-feature and directory-CRC strictness, encryption flags. | [hardening](qa-evidence/M2-hardening.md) |
 | DR-0017 | 2026-12-02 | M2-hardening | `safefs` contained reads (KL-015); differential tests vs `zipfile`; mutation check (22/22); process-memory benchmark; ratio review. | [hardening](qa-evidence/M2-hardening.md) |
 | DR-0018 | 2026-12-02 | M2-hardening | macOS CI failure (unsorted rglob in tripwire test) fixed; `m2/zip-source` pushed under explicit authorization. | [hardening](qa-evidence/M2-hardening.md) |
+| DR-0019 | 2026-12-02 | M3 | Branch `m3/file-rules` (from the M2 hardening head): BQ003/005/006/007/008, glob matcher, hashing stage, ZIP SHA-256 from the verified stream, CLI `--require/--allow/--max-file-size`. Not pushed. | [M3](qa-evidence/M3.md) |

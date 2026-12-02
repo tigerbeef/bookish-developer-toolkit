@@ -13,6 +13,7 @@ import traceback
 from collections.abc import Sequence
 
 from bookish_qa import __version__
+from bookish_qa.config import ScanConfig
 from bookish_qa.errors import InputError
 from bookish_qa.models import Severity
 from bookish_qa.reporting import render_text
@@ -25,6 +26,23 @@ EXIT_USAGE = 2  # bad arguments or invalid configuration
 EXIT_INPUT = 3  # unreadable input, limit exceeded, or internal error
 
 _FAIL_ON_CHOICES = ("error", "warning", "info", "never")
+_UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
+
+
+def _glob(text: str) -> str:
+    if not text.strip("/"):
+        raise argparse.ArgumentTypeError("pattern must not be empty")
+    return text
+
+
+def _size(text: str) -> int:
+    """Bytes, with an optional K/M/G suffix (powers of 1024)."""
+    raw = text.strip().lower()
+    mult = _UNITS.get(raw[-1:], 1)
+    digits = raw[:-1] if raw[-1:] in _UNITS else raw
+    if not digits.isascii() or not digits.isdigit() or int(digits) < 1:
+        raise argparse.ArgumentTypeError(f"invalid size: {text!r} (use e.g. 500000, 20M, 2G)")
+    return int(digits) * mult
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -62,6 +80,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="also exit 1 if the inspection was incomplete (encrypted, unsupported or "
         "over-limit content, unreadable entries, ...)",
     )
+    scan.add_argument(
+        "--require",
+        action="append",
+        default=[],
+        type=_glob,
+        metavar="GLOB",
+        help="BQ003: a file matching this glob must exist (repeatable). Matched against the whole "
+        "relative path; '*' does not cross '/', '**' does. Example: --require README.md",
+    )
+    scan.add_argument(
+        "--allow",
+        action="append",
+        default=[],
+        type=_glob,
+        metavar="GLOB",
+        help="BQ006: if given, every file must match one of these globs (repeatable)",
+    )
+    scan.add_argument(
+        "--max-file-size",
+        type=_size,
+        metavar="SIZE",
+        help="BQ007: flag files larger than SIZE bytes (suffix K, M or G allowed)",
+    )
     return parser
 
 
@@ -73,10 +114,16 @@ def _harden_streams() -> None:
             reconfigure(errors="backslashreplace")
 
 
-def _run_scan(path: str, fail_on_text: str, *, require_complete: bool = False) -> int:
+def _run_scan(
+    path: str,
+    fail_on_text: str,
+    *,
+    require_complete: bool = False,
+    config: ScanConfig | None = None,
+) -> int:
     fail_on = None if fail_on_text == "never" else Severity.parse(fail_on_text)
     try:
-        result = scan_path(path)
+        result = scan_path(path, config)
     except InputError as exc:
         sys.stderr.write(f"bookish-qa: error: {exc}\n")
         return EXIT_INPUT
@@ -94,7 +141,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help(sys.stdout)
         return EXIT_USAGE
     try:
-        return _run_scan(args.path, args.fail_on, require_complete=args.require_complete)
+        config = ScanConfig(
+            required=tuple(args.require),
+            allowed=tuple(args.allow),
+            max_file_size=args.max_file_size,
+        )
+        return _run_scan(
+            args.path, args.fail_on, require_complete=args.require_complete, config=config
+        )
     except Exception as exc:  # last-resort guard so the exit-code contract holds
         if os.environ.get("BOOKISH_QA_DEBUG"):
             traceback.print_exc()

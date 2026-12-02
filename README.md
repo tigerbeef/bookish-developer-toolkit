@@ -42,7 +42,7 @@ python -m venv .venv
 ```
 
 Exit codes: `0` pass · `1` findings at/above `--fail-on` (default `error`) · `2` usage error ·
-`3` unreadable input or internal error. `--require-complete` also fails (exit 1) when parts of the input
+`3` unreadable input or internal error. `--require`, `--allow` and `--max-file-size` enable the policy rules (BQ003/BQ006/BQ007). `--require-complete` also fails (exit 1) when parts of the input
 could not be verified (encrypted, unsupported, over a limit); the report always says whether inspection was complete. Reports show scan-root-relative paths only.
 
 ### Documentation

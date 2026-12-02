@@ -18,6 +18,7 @@ Safety properties (docs/threat-model.md section 1):
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import os
 import re
@@ -518,7 +519,12 @@ class _Parser:
                 skipped=skipped,
             )
             path = name[:-1] if kind is EntryKind.DIRECTORY and name.endswith("/") else name
-            out.append(((path, raw.index), Entry(path, kind, size=raw.usize, archive=facts)))
+            out.append(
+                (
+                    (path, raw.index),
+                    Entry(path, kind, size=raw.usize, archive=facts, sha256=result.sha256),
+                )
+            )
         if (
             total_comp
             and total_out > self.lim.ratio_min_bytes
@@ -544,6 +550,7 @@ class _Parser:
         res = _Stream()
         cap = min(lim.max_entry_bytes, remaining_total)
         crc = 0
+        digest = hashlib.sha256()
         left = raw.csize
         self.fh.seek(raw.data_start)
         decomp = zlib.decompressobj(-15) if raw.method == 8 else None
@@ -578,6 +585,7 @@ class _Parser:
             if piece:
                 res.actual += len(piece)
                 crc = zlib.crc32(piece, crc)
+                digest.update(piece)
                 if len(head) < 8:
                     head = (head + piece)[:8]
                 if res.actual > cap:
@@ -611,6 +619,8 @@ class _Parser:
             res.crc_ok = crc == raw.crc
             if res.actual != raw.usize:
                 res.size_mismatch = True
+            if res.crc_ok and not res.size_mismatch and raw.method in (0, 8):
+                res.sha256 = digest.hexdigest()
         if raw.method == 0 and raw.csize != raw.usize:
             res.size_mismatch = True
         if head:
@@ -630,3 +640,4 @@ class _Stream:
     corrupt: bool = False
     limit: str | None = None
     nested: str | None = None
+    sha256: str | None = None

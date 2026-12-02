@@ -33,3 +33,5 @@ All notable changes are documented here. The format follows
 - Repository tripwire tests: no network imports, no credential-like files or strings.
 
 - Unreleased (M2 hardening): completeness reporting and `--require-complete`, archive time budget, stricter ZIP feature/CRC handling, `safefs` contained reads, differential and mutation tests.
+
+- Unreleased (M3): BQ003 missing required file, BQ005 SHA-256 duplicates, BQ006 unexpected file, BQ007 file size, BQ008 portability; `--require`, `--allow`, `--max-file-size`.

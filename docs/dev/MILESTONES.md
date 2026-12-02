@@ -31,7 +31,10 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [ ] Rules BQ100–BQ111; synthetic hostile-archive generators (no committed archives)
 
 ## M3 — File rules, duplicates, portability
-- [ ] BQ003, BQ005 (size prefilter + streamed SHA-256), BQ006, BQ007, BQ008
+- [x] BQ005 (size prefilter + streamed SHA-256 via `safefs`; ZIP hashes from the verified stream)
+- [x] BQ003, BQ006, BQ007 as opt-in rules (CLI flags now, TOML in M4)
+- [x] BQ008 portability; glob matcher; incomplete reporting for unhashed files
+- [ ] CI for M3 (not pushed: needs explicit authorization)
 
 ## M4 — Config and manifest
 - [ ] TOML config (strict schema); manifest schema + BQ200–BQ206; `manifest generate`

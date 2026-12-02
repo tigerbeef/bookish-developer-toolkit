@@ -23,6 +23,13 @@ def incomplete_reasons(inv: Inventory) -> tuple[str, ...]:
         failed = sum(1 for e in inv.entries if e.error)
         if failed:
             reasons.append(_plural(failed, "entries could not be inspected (see BQ010)"))
+        unhashed = sum(1 for e in inv.entries if e.unhashed)
+        if unhashed:
+            reasons.append(
+                _plural(
+                    unhashed, "files could not be hashed, so duplicate detection (BQ005) is partial"
+                )
+            )
         return tuple(reasons)
 
     codes = Counter(i.code for i in inv.issues)

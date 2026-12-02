@@ -1,4 +1,4 @@
-"""Phase 1 file rules implemented in M1: BQ001, BQ002, BQ004, BQ009, BQ010.
+"""Phase 1 file rules: BQ001-BQ010 (BQ003/005/006/007/008 added in M3).
 
 Rules are pure functions over an :class:`Inventory`; they never touch the filesystem and never
 read file contents.
@@ -7,8 +7,12 @@ read file contents.
 from __future__ import annotations
 
 import fnmatch
+import unicodedata
+from collections import defaultdict
 from collections.abc import Iterator
 
+from bookish_qa.config import ScanConfig
+from bookish_qa.globs import glob_match
 from bookish_qa.models import EntryKind, Finding, Inventory, Severity
 
 # Files that are legitimately empty by convention.
@@ -106,3 +110,118 @@ def bq010_unreadable(inv: Inventory) -> Iterator[Finding]:
                 "BQ010", Severity.ERROR, f"Could not be inspected: {e.error}.", e.path,
                 "Fix permissions or re-run once the tree is stable; the result is incomplete.",
             )  # fmt: skip
+
+
+# -- M3 rules -------------------------------------------------------------------------------------
+
+
+def _files(inv: Inventory) -> Iterator[tuple[str, int | None]]:
+    for e in inv.entries:
+        if e.kind is EntryKind.FILE:
+            yield e.path, e.size
+
+
+def bq003_missing_required(inv: Inventory, cfg: ScanConfig) -> Iterator[Finding]:
+    paths = [p for p, _ in _files(inv)]
+    for pattern in cfg.required:
+        if not any(glob_match(pattern, p) for p in paths):
+            yield Finding(
+                "BQ003", Severity.ERROR, f'Required file missing: nothing matches "{pattern}".',
+                None, "Add the file or fix the --require pattern (matched against the whole path).",
+            )  # fmt: skip
+
+
+def bq005_duplicates(inv: Inventory) -> Iterator[Finding]:
+    groups: dict[str, list[str]] = defaultdict(list)
+    for e in inv.entries:
+        if e.kind is EntryKind.FILE and e.sha256 and e.size:
+            groups[e.sha256].append(e.path)
+    for digest, paths in sorted(groups.items()):
+        if len(paths) < 2:
+            continue
+        first, *rest = sorted(paths)
+        for dup in rest:
+            yield Finding(
+                "BQ005", Severity.WARNING,
+                f'Identical content to "{first}" (SHA-256 {digest[:12]}...).', dup,
+                "Keep one copy unless the duplicate is intentional.",
+            )  # fmt: skip
+
+
+def bq006_unexpected(inv: Inventory, cfg: ScanConfig) -> Iterator[Finding]:
+    if not cfg.allowed:
+        return
+    for path, _ in _files(inv):
+        if not any(glob_match(p, path) for p in cfg.allowed):
+            yield Finding(
+                "BQ006", Severity.WARNING, "File is not covered by any allowed pattern.", path,
+                "Remove it or extend the --allow patterns.",
+            )  # fmt: skip
+
+
+def bq007_size(inv: Inventory, cfg: ScanConfig) -> Iterator[Finding]:
+    limit = cfg.max_file_size
+    if limit is None:
+        return
+    for path, size in _files(inv):
+        if size is not None and size > limit:
+            yield Finding(
+                "BQ007", Severity.WARNING, f"File is {size} bytes (limit {limit}).", path,
+                "Compress, split or remove the file.",
+            )  # fmt: skip
+
+
+_WIN_RESERVED = frozenset(
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    | {f"COM{d}" for d in "123456789\u00b9\u00b2\u00b3"}
+    | {f"LPT{d}" for d in "123456789\u00b9\u00b2\u00b3"}
+)
+_WIN_INVALID = frozenset('<>:"|?*')
+_MAX_COMPONENT_BYTES = 255
+_MAX_PATH_CHARS = 260
+
+
+def _name_problems(name: str, directory_source: bool) -> list[str]:
+    problems: list[str] = []
+    stem = name.split(".", 1)[0].rstrip(" ").upper()
+    if stem in _WIN_RESERVED:
+        problems.append("reserved Windows device name")
+    bad = _WIN_INVALID | {"\\"} if directory_source else _WIN_INVALID
+    if any(ch in bad or ord(ch) < 32 or ord(ch) == 127 for ch in name):
+        problems.append('contains characters invalid on Windows (<>:"|?* or control characters)')
+    if name not in (".", "..") and name.endswith((" ", ".")):
+        problems.append("ends with a space or dot (Windows strips it)")
+    cats = {unicodedata.category(ch) for ch in name}
+    if "Cs" in cats:
+        problems.append("contains undecodable bytes")
+    if cats & {"Cf", "Zl", "Zp", "Co", "Cn"}:
+        problems.append("contains invisible, bidirectional-control or unassigned characters")
+    if len(name.encode("utf-8", "surrogatepass")) > _MAX_COMPONENT_BYTES:
+        problems.append("name longer than 255 bytes")
+    if "Cs" not in cats and unicodedata.normalize("NFC", name) != name:
+        problems.append("not Unicode-NFC normalised (platforms may disagree on the name)")
+    return problems
+
+
+def bq008_portability(inv: Inventory) -> Iterator[Finding]:
+    directory = inv.source_kind == "directory"
+    seen: dict[str, str] = {}
+    for e in inv.entries:
+        name = e.path.rsplit("/", 1)[-1]
+        problems = _name_problems(name, directory)
+        if directory:  # archives already get duplicate/case checks from BQ105
+            key = unicodedata.normalize("NFC", e.path).casefold()
+            other = seen.setdefault(key, e.path)
+            if other != e.path:
+                problems.append(f'differs from "{other}" only by case or normalisation')
+        long_path = len(e.path) > _MAX_PATH_CHARS
+        if not problems and not long_path:
+            continue
+        if long_path:
+            problems.append(f"path longer than {_MAX_PATH_CHARS} characters (Windows MAX_PATH)")
+        only_long = long_path and len(problems) == 1
+        yield Finding(
+            "BQ008", Severity.INFO if only_long else Severity.WARNING,
+            "Not portable: " + "; ".join(problems) + ".", e.path,
+            "Rename it to a portable name before distributing.",
+        )  # fmt: skip

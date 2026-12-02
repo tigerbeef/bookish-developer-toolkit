@@ -134,7 +134,7 @@ def test_data_descriptors_streamed_writer(tmp_path: Path) -> None:
             info = zipfile.ZipInfo(f"s{i}.bin")
             info.compress_type = method
             with z.open(info, "w") as w:
-                w.write(bytes(range(200)) * 30)
+                w.write(bytes(range(200)) * (30 + i))  # distinct content: no BQ005
     data = bytes(sink.buf)
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         assert any(i.flag_bits & 0x08 for i in z.infolist()), "fixture must use data descriptors"

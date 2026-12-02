@@ -61,6 +61,8 @@ class Entry:
     size: int | None = None
     error: str | None = None
     archive: ArchiveFacts | None = None
+    sha256: str | None = None  # hex digest, only when the whole content was streamed and verified
+    unhashed: str | None = None  # why a hash candidate could not be hashed (never silent)
 
 
 @dataclass(frozen=True, slots=True)
