@@ -157,7 +157,7 @@ def test_windows_post_open_verification_detects_redirection(
 ) -> None:
     """If the opened handle resolves anywhere other than the expected path, refuse."""
     make_tree(tmp_path, {"f.txt": b"x"})
-    real = safefs._final_path
+    real = getattr(safefs, "_final_path")  # noqa: B009 - Windows-only symbol
     calls = {"n": 0}
 
     def fake(handle: int) -> str | None:

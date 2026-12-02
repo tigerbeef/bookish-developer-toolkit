@@ -63,7 +63,7 @@ jobs:
           cat pytest.out
           echo "::notice::$(tail -n 1 pytest.out)"
           if [ "$rc" -ne 0 ]; then echo "::error::pytest exit $rc: $(grep -E '^(FAILED|ERROR)' pytest.out | head -8 | cut -c1-400 | paste -sd' ' -)"; exit 1; fi
-          if grep '^SKIPPED' pytest.out | grep -qv 'Windows junctions only'; then echo "::error::unexpected skips: $(grep '^SKIPPED' pytest.out | paste -sd' ' -)"; exit 1; fi
+          if grep '^SKIPPED' pytest.out | grep -qv -E 'Windows( junctions only|-only path syntax| handle verification)'; then echo "::error::unexpected skips: $(grep '^SKIPPED' pytest.out | paste -sd' ' -)"; exit 1; fi
 
   build:
     name: Build and check distributions
