@@ -54,7 +54,7 @@ jobs:
       - name: Tests (Windows)
         if: runner.os == 'Windows'
         run: pytest --cov --cov-report=term-missing -rs
-      - name: Tests (POSIX; any skipped test is a failure)
+      - name: Tests (POSIX; only the Windows-junction test may skip)
         if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -63,7 +63,7 @@ jobs:
           cat pytest.out
           echo "::notice::$(tail -n 1 pytest.out)"
           if [ "$rc" -ne 0 ]; then echo "::error::pytest exit $rc: $(grep -E '^(FAILED|ERROR)' pytest.out | head -8 | paste -sd' ' -)"; exit 1; fi
-          if grep -q '^SKIPPED' pytest.out; then echo "::error::unexpected skips: $(grep '^SKIPPED' pytest.out | paste -sd' ' -)"; exit 1; fi
+          if grep '^SKIPPED' pytest.out | grep -qv 'Windows junctions only'; then echo "::error::unexpected skips: $(grep '^SKIPPED' pytest.out | paste -sd' ' -)"; exit 1; fi
 
   build:
     name: Build and check distributions
