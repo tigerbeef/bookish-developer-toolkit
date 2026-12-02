@@ -36,7 +36,7 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] BQ008 portability; glob matcher; incomplete reporting for unhashed files
 - [x] CI for M3: run 46869593332, attempt 2, 14/14 jobs green on a9099b7 (attempt 1 had one runner-side cancellation; see qa-evidence/M3.md)
 - [x] Closing review: files modified during hashing (hardened), containment, glob limits, exit codes, targeted mutation check, residual limitations
-- [ ] M3 closing-review changes (this commit) have not yet run on CI; M3 awaits approval to close
+- [x] dbe84a4 (closing review) CI: run 46941693098, 14/14 green; M3 closed
 
 ## M4 — Config and manifest
 - [ ] TOML config (strict schema); manifest schema + BQ200–BQ206; `manifest generate`
