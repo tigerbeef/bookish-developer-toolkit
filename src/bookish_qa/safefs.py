@@ -15,8 +15,8 @@ which refuses rather than degrades when containment cannot be guaranteed:
   the final path differ and the open is refused. This is an after-the-fact check on the real
   handle, not a pre-check, so there is no check-then-use window; the file *was* opened read-only
   but nothing is read from a refused handle.
-* Anything else raises :class:`ContainmentUnavailableError`. Callers must not fall back to a plain
-  ``open()``; a test enforces that this module contains none.
+* Anything else raises :class:`ContainmentUnavailableError`. Callers must not fall back to
+  an uncontained plain open; a test enforces that this module contains none.
 
 Not covered (documented in KL-015): hard links, bind/mount points that are not reparse points,
 and a hostile *root* (the root is trusted and resolved once by the caller).
