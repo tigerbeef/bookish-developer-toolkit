@@ -20,3 +20,6 @@ Chronological record of changes. One row per change set. Evidence links point to
 | DR-0013 | 2026-12-01 | M1 | Pre-publication audit (history, detect-secrets, paths, identity, license); Actions pinned to SHAs. Cloud-placeholder files are no longer opened. | [audit](qa-evidence/pre-publication-audit.md) |
 | DR-0014 | 2026-12-01 | M1 | Pushed `m0/scaffold` and `m1/directory-scanner` (authorized). CI first run green; stricter POSIX skip check added; 3 workflow iterations needed (YAML error, then skip policy). | [CI](qa-evidence/ci-m1.md) |
 | DR-0015 | 2026-12-01 | M2 | Branch `m2/zip-source`: ZipSource, rules BQ100-BQ108, hostile fixtures, fuzz tests, benchmark script. Not pushed. | [M2](qa-evidence/M2.md) |
+| DR-0016 | 2026-12-02 | M2-hardening | Completeness model, `--require-complete`, time budget, unsupported-feature and directory-CRC strictness, encryption flags. | [hardening](qa-evidence/M2-hardening.md) |
+| DR-0017 | 2026-12-02 | M2-hardening | `safefs` contained reads (KL-015); differential tests vs `zipfile`; mutation check (22/22); process-memory benchmark; ratio review. | [hardening](qa-evidence/M2-hardening.md) |
+| DR-0018 | 2026-12-02 | M2-hardening | macOS CI failure (unsorted rglob in tripwire test) fixed; `m2/zip-source` pushed under explicit authorization. | [hardening](qa-evidence/M2-hardening.md) |

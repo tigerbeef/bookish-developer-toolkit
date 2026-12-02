@@ -109,3 +109,19 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 ## ADR-020 — Placeholder-like files are never opened
 - **Decision:** files with reparse/offline/recall attributes are listed, not probed, to avoid
   unintended cloud downloads.
+
+## ADR-021 - Completeness is a first-class result
+- **Decision:** unverified content (encryption, unsupported method/feature, budgets, damage) makes a scan `INCOMPLETE`; `--require-complete` can fail on it. A pass is never presented as full validation.
+
+## ADR-022 - Cooperative wall-clock budget with injectable clock
+- **Decision:** default 60 s, checked between chunks/entries; clock injected so tests are deterministic.
+- **Consequences:** cannot preempt a single blocking call (KL-032); no threads or signals (portability, zero dependencies).
+
+## ADR-023 - Keep the custom parser; verify against the spec and `zipfile`
+- **Decision:** retain the bounded parser (ADR-015); `zipfile` is a test-time oracle only. Where we differ we are stricter, never more lenient.
+
+## ADR-024 - `safefs` refuses rather than degrades (KL-015)
+- **Decision:** contained opens only; unsupported platform raises `ContainmentUnavailableError`, no uncontained fallback. Supersedes ADR-019 for content reads; directory enumeration stays best-effort.
+
+## ADR-025 - Ratio limit unchanged
+- **Decision:** keep 100:1 above 1 MiB and document the false-positive class (KL-038) rather than weaken bomb detection.

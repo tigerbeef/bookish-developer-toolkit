@@ -52,5 +52,9 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] Rules BQ100-BQ108; nested archives never opened; links/special entries never read
 - [x] Synthetic fixtures generated at test time; fuzz/property tests; resource-limit tests
 - [x] `scan` dispatches directory vs ZIP; exit codes unchanged
-- [ ] CI on M2 (not pushed: needs explicit authorization)
-- [ ] R-09 wall-clock budget (not implemented)
+- [x] CI on M2 (see qa-evidence/M2-hardening.md)
+- [x] R-09 wall-clock budget (implemented in hardening)
+
+### M2 hardening checkpoint
+- [x] Completeness model, differential tests, safefs (KL-015 partial), time budget, process-memory and ratio review, mutation check
+- [ ] M3 not started; awaiting explicit approval

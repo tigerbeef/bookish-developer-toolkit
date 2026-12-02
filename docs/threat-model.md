@@ -1,7 +1,7 @@
 # Threat model and safety requirements
 
 Inputs (folders, ZIPs, manifests, config) are untrusted. Requirements below are normative for
-M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; section 2 (output) is **design only**. Status after M2: **section 1 (archive limits) is implemented for ZIP scanning** (R-01 to R-08; R-09 wall-clock budget is not implemented, see KL-032) and tested with synthetic hostile fixtures.
+M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; section 2 (output) is **design only**. Status after M2: **section 1 (archive limits) is implemented for ZIP scanning** (R-01 to R-09; the R-09 wall-clock budget is cooperative, see KL-032; content reads use `safefs`, see KL-015/KL-039) and tested with synthetic hostile fixtures.
 
 ## 1. Archive resource limits
 
@@ -15,7 +15,7 @@ M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after 
 | R-06 | **Overlapping / quine-style entries.** Detect local-header ranges that overlap in the central directory (BQ110) so a small file cannot expand into a large virtual one. | always on |
 | R-07 | **Never extract.** No `extract*`, no writing archive contents anywhere. | always |
 | R-08 | **Unsafe paths.** Reject absolute paths, drive letters, `..` segments, backslash tricks and symlink entries (BQ100/BQ106). | always on |
-| R-09 | **Optional wall-clock budget** for a scan to bound CPU abuse. | off by default |
+| R-09 | **Wall-clock budget** for a scan to bound CPU abuse. | 60 s default; `None` disables; cooperative |
 
 ## 2. Output safety (all writes are explicit and opt-in)
 

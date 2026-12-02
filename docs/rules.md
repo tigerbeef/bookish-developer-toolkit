@@ -84,7 +84,15 @@ Missing/duplicated end-of-central-directory data, inconsistent central-directory
 entry count, malformed ZIP64 records or extra fields, split archives, damaged or mismatching local
 headers (name or compression method), data extending past the data area, overlapping entries
 (possible overlapping-entry bombs), trailing data. Compression methods other than STORED and
-DEFLATE are reported and not decompressed (warning).
+DEFLATE are reported and not decompressed (warning). Entries that set the patched-data flag or need a
+ZIP version above 6.3 are reported as unsupported and not verified (warning).
+
+### Complete vs incomplete inspection
+The text report always states `Inspection: complete` or `Inspection: INCOMPLETE` with reasons (encrypted,
+unsupported method/feature, damaged structure, size/count/ratio/time limits, entries not streamed, special
+entries, nested archives not opened). An incomplete scan is never a full validation. `--require-complete`
+exits 1 on an incomplete scan even when no finding reaches `--fail-on`. The archive time budget (default
+60 s) reports as BQ102 and makes the scan incomplete.
 
 BQ109-BQ111 from the original catalogue are **folded into BQ108/BQ102 in M2** (unsupported method,
 overlap, oversized metadata). A file that does not look like a ZIP at all is not a finding: it is

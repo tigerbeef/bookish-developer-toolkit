@@ -31,3 +31,5 @@ All notable changes are documented here. The format follows
   GitHub Actions CI (build only; no publishing), and project registers under `docs/dev/`.
 - Design docs: architecture, threat model, sourced competitive analysis.
 - Repository tripwire tests: no network imports, no credential-like files or strings.
+
+- Unreleased (M2 hardening): completeness reporting and `--require-complete`, archive time budget, stricter ZIP feature/CRC handling, `safefs` contained reads, differential and mutation tests.
