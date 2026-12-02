@@ -1,0 +1,233 @@
+"""Contained, read-only file access: the only sanctioned way to read file *contents*.
+
+Directory enumeration in ``sources/directory.py`` is path-based (KL-015). Anything that reads
+content (SHA-256 hashing in M3, future content checks) must go through :func:`open_contained`,
+which refuses rather than degrades when containment cannot be guaranteed:
+
+* **POSIX** (needs ``O_NOFOLLOW``, ``O_DIRECTORY`` and ``dir_fd`` support): the root is opened once
+  and every path component is then opened *relative to the previous directory descriptor* with
+  ``O_NOFOLLOW``. After the root descriptor exists no path is ever resolved again, so replacing a
+  directory with a symlink mid-walk cannot redirect the walk.
+* **Windows** (``ctypes`` + kernel32, standard library only): the file is opened with
+  ``FILE_FLAG_OPEN_REPARSE_POINT`` and then *verified through the handle*: it must not be a
+  reparse point or directory, and ``GetFinalPathNameByHandleW`` must equal exactly the expected
+  ``<root final path>\\<components>``. A junction, symlink or 8.3 alias anywhere on the path makes
+  the final path differ and the open is refused. This is an after-the-fact check on the real
+  handle, not a pre-check, so there is no check-then-use window; the file *was* opened read-only
+  but nothing is read from a refused handle.
+* Anything else raises :class:`ContainmentUnavailableError`. Callers must not fall back to a plain
+  ``open()``; a test enforces that this module contains none.
+
+Not covered (documented in KL-015): hard links, bind/mount points that are not reparse points,
+and a hostile *root* (the root is trusted and resolved once by the caller).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import stat
+import sys
+from collections.abc import Callable
+
+from bookish_qa.errors import BookishError, LimitError
+
+_CHUNK = 64 * 1024
+
+
+class ContainmentError(BookishError):
+    """A path was refused because it is not safely contained under the root."""
+
+
+class ContainmentUnavailableError(ContainmentError):
+    """This platform cannot provide the containment guarantee; nothing was opened."""
+
+
+def validate_relative(rel: str) -> tuple[str, ...]:
+    """Split a ``/``-separated scan-root-relative path; reject anything that could escape."""
+    if not rel or rel.startswith("/"):
+        raise ContainmentError("path must be non-empty and relative")
+    parts = tuple(rel.split("/"))
+    for part in parts:
+        if part in ("", ".", "..") or "\x00" in part:
+            raise ContainmentError("path contains an unsafe component")
+        if sys.platform == "win32" and any(ch in part for ch in '\\:*?"<>|'):
+            raise ContainmentError("path contains a character that is invalid on Windows")
+    return parts
+
+
+_POSIX_DIR_FLAGS = (
+    os.O_RDONLY
+    | getattr(os, "O_DIRECTORY", 0)
+    | getattr(os, "O_NOFOLLOW", 0)
+    | getattr(os, "O_CLOEXEC", 0)
+)
+_POSIX_FILE_FLAGS = (
+    os.O_RDONLY
+    | getattr(os, "O_NOFOLLOW", 0)
+    | getattr(os, "O_NONBLOCK", 0)
+    | getattr(os, "O_CLOEXEC", 0)
+)
+
+
+def _posix_supported() -> bool:
+    return (
+        hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_DIRECTORY") and os.open in os.supports_dir_fd
+    )
+
+
+def _open_posix(root: str, parts: tuple[str, ...], hook: Callable[[int], None] | None) -> int:
+    cur = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        for index, part in enumerate(parts[:-1]):
+            nxt = os.open(part, _POSIX_DIR_FLAGS, dir_fd=cur)
+            os.close(cur)
+            cur = nxt
+            if hook is not None:
+                hook(index)
+        fd = os.open(parts[-1], _POSIX_FILE_FLAGS, dir_fd=cur)
+    finally:
+        os.close(cur)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ContainmentError("refused: not a regular file")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+if sys.platform == "win32":
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class _FileTime(ctypes.Structure):
+        _fields_ = (("lo", wintypes.DWORD), ("hi", wintypes.DWORD))
+
+    class _ByHandleInfo(ctypes.Structure):
+        _fields_ = (
+            ("attributes", wintypes.DWORD),
+            ("created", _FileTime),
+            ("accessed", _FileTime),
+            ("written", _FileTime),
+            ("volume", wintypes.DWORD),
+            ("size_hi", wintypes.DWORD),
+            ("size_lo", wintypes.DWORD),
+            ("links", wintypes.DWORD),
+            ("index_hi", wintypes.DWORD),
+            ("index_lo", wintypes.DWORD),
+        )
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _k32.CreateFileW.argtypes = (
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    )  # fmt: skip
+    _k32.CreateFileW.restype = wintypes.HANDLE
+    _k32.GetFinalPathNameByHandleW.argtypes = (
+        wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD,
+    )  # fmt: skip
+    _k32.GetFinalPathNameByHandleW.restype = wintypes.DWORD
+    _k32.GetFileInformationByHandle.argtypes = (wintypes.HANDLE, ctypes.POINTER(_ByHandleInfo))
+    _k32.GetFileInformationByHandle.restype = wintypes.BOOL
+    _k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    _k32.CloseHandle.restype = wintypes.BOOL
+
+    _INVALID = ctypes.c_void_p(-1).value
+    _SHARE_ALL = 0x7
+    _OPEN_EXISTING = 3
+    _GENERIC_READ = 0x80000000
+    _READ_ATTRIBUTES = 0x80
+    _FLAG_BACKUP_SEMANTICS = 0x02000000
+    _FLAG_OPEN_REPARSE_POINT = 0x00200000
+    _ATTR_DIRECTORY = 0x10
+    _ATTR_REPARSE = 0x400
+
+    def _final_path(handle: int) -> str | None:
+        buf = ctypes.create_unicode_buffer(32768)
+        n = _k32.GetFinalPathNameByHandleW(handle, buf, 32768, 0)
+        return buf.value if 0 < n < 32768 else None
+
+    def _create(path: str, access: int, flags: int) -> int | None:
+        h = _k32.CreateFileW(path, access, _SHARE_ALL, None, _OPEN_EXISTING, flags, None)
+        return None if h is None or h == _INVALID else int(h)
+
+    def _open_windows(root: str, parts: tuple[str, ...], hook: Callable[[int], None] | None) -> int:
+        del hook
+        rh = _create(root, _READ_ATTRIBUTES, _FLAG_BACKUP_SEMANTICS)
+        if rh is None:
+            raise ContainmentError("refused: cannot open the scan root")
+        try:
+            root_final = _final_path(rh)
+        finally:
+            _k32.CloseHandle(rh)
+        if root_final is None:
+            raise ContainmentError("refused: cannot determine the scan root")
+        target = root_final.rstrip("\\") + "\\" + "\\".join(parts)
+        h = _create(target, _GENERIC_READ, _FLAG_OPEN_REPARSE_POINT)
+        if h is None:
+            raise ContainmentError("refused: cannot open the file")
+        try:
+            info = _ByHandleInfo()
+            if not _k32.GetFileInformationByHandle(h, ctypes.byref(info)):
+                raise ContainmentError("refused: cannot inspect the file")
+            if info.attributes & (_ATTR_REPARSE | _ATTR_DIRECTORY):
+                raise ContainmentError("refused: link or directory, not a regular file")
+            actual = _final_path(h)
+            if actual is None or os.path.normcase(actual) != os.path.normcase(target):
+                raise ContainmentError("refused: path resolves outside the expected location")
+            fd = msvcrt.open_osfhandle(h, os.O_RDONLY | os.O_BINARY)
+        except BaseException:
+            _k32.CloseHandle(h)
+            raise
+        return fd
+
+
+def containment_supported() -> bool:
+    """True if :func:`open_contained` can provide its guarantee on this platform."""
+    return sys.platform == "win32" or _posix_supported()
+
+
+def open_contained(
+    root: str | os.PathLike[str],
+    rel: str,
+    *,
+    _hook: Callable[[int], None] | None = None,
+) -> int:
+    """Open ``rel`` (``/``-separated, relative to ``root``) read-only; return a file descriptor.
+
+    The caller owns and must close the descriptor. Raises :class:`ContainmentError` if the path
+    is a link, leaves the root, or is not a regular file, and
+    :class:`ContainmentUnavailableError` if the platform cannot guarantee containment.
+    ``_hook`` exists for race tests only.
+    """
+    parts = validate_relative(rel)
+    if not containment_supported():
+        raise ContainmentUnavailableError("containment cannot be guaranteed on this platform")
+    root_s = os.fspath(root)
+    try:
+        if sys.platform == "win32":
+            return _open_windows(root_s, parts, _hook)
+        else:
+            return _open_posix(root_s, parts, _hook)
+    except ContainmentError:
+        raise
+    except OSError as exc:
+        raise ContainmentError("refused: path is a link, missing or not accessible") from exc
+
+
+def sha256_contained(
+    root: str | os.PathLike[str], rel: str, *, max_bytes: int | None = None
+) -> str:
+    """SHA-256 of a contained file, streamed in 64 KiB chunks (used by M3 duplicate detection)."""
+    fd = open_contained(root, rel)
+    digest = hashlib.sha256()
+    total = 0
+    with os.fdopen(fd, "rb") as fh:
+        while chunk := fh.read(_CHUNK):
+            total += len(chunk)
+            if max_bytes is not None and total > max_bytes:
+                raise LimitError("file exceeds the hashing size limit")
+            digest.update(chunk)
+    return digest.hexdigest()

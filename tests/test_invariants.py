@@ -108,6 +108,7 @@ def test_os_open_is_only_used_with_read_only_probe_flags() -> None:
         if re.search(r"\bos\.open\(", p.read_text(encoding="utf-8"))
     )
     assert uses == [
+        str(Path("src/bookish_qa/safefs.py")),
         str(Path("src/bookish_qa/sources/directory.py")),
         str(Path("src/bookish_qa/sources/zip_source.py")),
     ]
@@ -132,3 +133,11 @@ def test_zip_source_opens_read_only_and_never_executes_content() -> None:
     assert not re.search(r"O_(WRONLY|RDWR|CREAT|TRUNC|APPEND)", text)
     assert not re.search(r"(?<![\w.])(exec|eval|compile|__import__)\(", text)
     assert not re.search(r"importlib|os\.system|os\.exec|\.extract", text)
+
+
+def test_content_reads_only_through_contained_or_archive_access() -> None:
+    """Only safefs (contained reads), the ZIP source (the archive itself) and the directory probe
+    (which never reads) may open files; safefs must not contain any uncontained fallback."""
+    text = (SRC_ROOT / "safefs.py").read_text(encoding="utf-8")
+    assert not re.search(r"(?<![\w.])open\(", text)
+    assert "O_WRONLY" not in text and "O_RDWR" not in text and "O_CREAT" not in text
