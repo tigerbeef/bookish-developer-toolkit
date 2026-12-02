@@ -49,6 +49,7 @@ def incomplete_reasons(inv: Inventory) -> tuple[str, ...]:
     labels = {
         "encrypted": "encrypted entries (content not verified)",
         "unsupported compression method": "entries with an unsupported compression method",
+        "unsupported feature": "entries needing an unsupported ZIP feature",
         "damaged structure": "entries with damaged headers",
         "declared size over limit": "entries over the size limit (not read)",
         "total size budget exhausted": "entries skipped after the total size budget ran out",

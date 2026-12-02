@@ -78,6 +78,7 @@ class _Raw:
     offset: int
     attrs: int
     made_by: int
+    need: int = 0
     data_start: int = -1  # -1: local header invalid
     data_end: int = -1
 
@@ -345,7 +346,7 @@ class _Parser:
                 self.state.add("invalid", f"Central directory entry {index} is malformed.")
                 return raws
             (
-                _, made_by, _need, flags, method, _mt, _md, crc, csize, usize,
+                _, made_by, need, flags, method, _mt, _md, crc, csize, usize,
                 n_len, x_len, c_len, _disk, _iattr, attrs, offset,
             ) = struct.unpack_from("<IHHHHHHIIIHHHHHII", cd, pos)  # fmt: skip
             if n_len > self.lim.max_name_bytes or x_len > self.lim.max_extra_bytes:
@@ -379,6 +380,7 @@ class _Parser:
                     sizes["offset"],
                     attrs,
                     made_by,
+                    need,
                 )
             )
             pos = end
@@ -466,6 +468,8 @@ class _Parser:
                 skipped = "encrypted"
             elif raw.method not in _SUPPORTED_METHODS:
                 skipped = "unsupported compression method"
+            elif raw.flags & 0x20 or raw.need > 63:
+                skipped = "unsupported feature"
             elif raw.usize > self.lim.max_entry_bytes:
                 skipped = "declared size over limit"
                 pre_limit = "declared-size"
@@ -479,6 +483,9 @@ class _Parser:
                         "inspected.",
                     )
             nested = self._nested_by_name(name) if kind is EntryKind.FILE else None
+            dir_crc_bad = (
+                kind is EntryKind.DIRECTORY and not (raw.csize or raw.usize) and raw.crc != 0
+            )
             result = _Stream()
             if skipped is None:
                 result = self._stream(raw, self.lim.max_total_bytes - total_out)
@@ -500,7 +507,7 @@ class _Parser:
                 declared_size=raw.usize,
                 actual_size=result.actual if skipped is None else None,
                 encrypted=encrypted,
-                crc_ok=result.crc_ok,
+                crc_ok=False if dir_crc_bad else result.crc_ok,
                 unsafe=_unsafe_reasons(name, undecodable=undecodable),
                 special=special,
                 nested=nested,

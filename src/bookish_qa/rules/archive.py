@@ -158,6 +158,15 @@ def bq108_invalid_zip(inv: Inventory) -> Iterator[Finding]:
         if issue.code in {"invalid", "unsupported"}:
             yield Finding("BQ108", Severity.ERROR, issue.message, None)
     for e, a in _archived(inv):
+        if a.skipped == "unsupported feature":
+            yield Finding(
+                "BQ108",
+                Severity.WARNING,
+                "Entry needs an unsupported ZIP feature (patched data or a newer format "
+                "version); content not verified.",
+                e.path,
+                "Re-create the archive with a standard tool.",
+            )
         if a.skipped == "unsupported compression method":
             yield Finding(
                 "BQ108",
