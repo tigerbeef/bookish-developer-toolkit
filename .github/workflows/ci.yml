@@ -62,10 +62,8 @@ jobs:
           pytest --cov --cov-report=term-missing -rs -p no:cacheprovider > pytest.out 2>&1 || rc=$?
           cat pytest.out
           echo "::notice::$(tail -n 1 pytest.out)"
-          if [ "$rc" -ne 0 ]; then echo "::error::pytest exit $rc: $(grep -E '^(FAILED|ERROR)' pytest.out | head -8 | tr '
-' ' ')"; exit 1; fi
-          if grep -q '^SKIPPED' pytest.out; then echo "::error::unexpected skips: $(grep '^SKIPPED' pytest.out | tr '
-' ' ')"; exit 1; fi
+          if [ "$rc" -ne 0 ]; then echo "::error::pytest exit $rc: $(grep -E '^(FAILED|ERROR)' pytest.out | head -8 | paste -sd' ' -)"; exit 1; fi
+          if grep -q '^SKIPPED' pytest.out; then echo "::error::unexpected skips: $(grep '^SKIPPED' pytest.out | paste -sd' ' -)"; exit 1; fi
 
   build:
     name: Build and check distributions
