@@ -59,10 +59,10 @@ jobs:
         shell: bash
         run: |
           rc=0
-          pytest --cov --cov-report=term-missing -rs -p no:cacheprovider > pytest.out 2>&1 || rc=$?
+          pytest --cov --cov-report=term-missing -rsfE --tb=line -p no:cacheprovider > pytest.out 2>&1 || rc=$?
           cat pytest.out
           echo "::notice::$(tail -n 1 pytest.out)"
-          if [ "$rc" -ne 0 ]; then echo "::error::pytest exit $rc: $(grep -E '^(FAILED|ERROR)' pytest.out | head -8 | paste -sd' ' -)"; exit 1; fi
+          if [ "$rc" -ne 0 ]; then echo "::error::pytest exit $rc: $(grep -E '^(FAILED|ERROR)' pytest.out | head -8 | cut -c1-400 | paste -sd' ' -)"; exit 1; fi
           if grep '^SKIPPED' pytest.out | grep -qv 'Windows junctions only'; then echo "::error::unexpected skips: $(grep '^SKIPPED' pytest.out | paste -sd' ' -)"; exit 1; fi
 
   build:
