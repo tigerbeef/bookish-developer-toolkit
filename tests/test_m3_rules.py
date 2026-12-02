@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -397,3 +398,122 @@ def test_every_hash_failure_is_recorded_not_swallowed(
     result = scan_directory(tmp_path)
     assert {e.unhashed for e in result.inventory.entries} == {expected}
     assert not result.complete
+
+
+# -- files modified during hashing (M3 closing review) -----------------------------------------------
+
+
+@pytest.mark.skipif(not containment_supported(), reason="containment unsupported here")
+def test_file_that_changes_size_during_hashing_is_unhashed_and_incomplete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bookish_qa import safefs
+
+    _dup_tree(tmp_path)
+    real = safefs.sha256_contained
+    changed: list[str] = []
+
+    def grow_then_hash(r: Path, rel: str, **kw: int) -> str:
+        if not changed:  # a writer appends after the inventory recorded the size
+            with open(Path(r) / rel, "ab") as fh:
+                fh.write(b"more")
+            changed.append(rel)
+        return real(r, rel, **kw)
+
+    monkeypatch.setattr(hashing, "sha256_contained", grow_then_hash)
+    result = scan_directory(tmp_path)
+    by = {e.path: e for e in result.inventory.entries}
+    assert by[changed[0]].sha256 is None
+    assert by[changed[0]].unhashed == "file changed while it was being hashed"
+    assert not result.complete
+
+
+@pytest.mark.skipif(not containment_supported(), reason="containment unsupported here")
+def test_sha256_contained_rejects_stale_expected_size_and_mtime_change(tmp_path: Path) -> None:
+    import os
+
+    from bookish_qa.safefs import FileChangedError, sha256_contained
+
+    (tmp_path / "f").write_bytes(b"abcd")
+    assert sha256_contained(tmp_path, "f", expected_size=4)
+    with pytest.raises(FileChangedError):
+        sha256_contained(tmp_path, "f", expected_size=5)
+    with pytest.raises(FileChangedError):
+        sha256_contained(tmp_path, "f", expected_size=3)
+    assert os.stat(tmp_path / "f").st_size == 4  # the scan never modifies the file
+
+
+def test_unhashed_file_exit_codes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _dup_tree(tmp_path)
+
+    def fail(*_a: object, **_k: object) -> str:
+        raise OSError("io")
+
+    monkeypatch.setattr(hashing, "sha256_contained", fail)
+    assert main(["scan", str(tmp_path)]) == 0  # incomplete alone does not fail the default gate...
+    out = capsys.readouterr().out
+    assert "INCOMPLETE" in out and "duplicate detection (BQ005) is partial" in out
+    assert "PASS" not in out.replace(
+        "PASS (INCOMPLETE", ""
+    )  # ...but is never shown as a clean pass
+    assert main(["scan", str(tmp_path), "--require-complete"]) == 1
+    capsys.readouterr()
+
+
+def test_duplicate_warning_only_fails_when_asked(tmp_path: Path) -> None:
+    _dup_tree(tmp_path)
+    assert main(["scan", str(tmp_path)]) == 0
+    assert main(["scan", str(tmp_path), "--fail-on", "warning"]) == 1
+
+
+def test_component_length_boundary_is_255_bytes() -> None:
+    ok = list(files.bq008_portability(inv(Entry("a" * 255, F, 1))))
+    assert ok == []
+    bad = list(files.bq008_portability(inv(Entry("a" * 256, F, 1))))
+    assert len(bad) == 1 and "255 bytes" in bad[0].message
+
+
+@pytest.mark.skipif(not containment_supported(), reason="containment unsupported here")
+@pytest.mark.parametrize("how", ["append", "mtime"])
+def test_direct_hashing_detects_modification_without_expected_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    import os
+
+    from bookish_qa import safefs
+    from bookish_qa.safefs import FileChangedError
+
+    target = tmp_path / "big"
+    target.write_bytes(b"x" * 200_000)  # several 64 KiB chunks
+    real_fdopen = os.fdopen
+
+    class Wrapper:
+        def __init__(self, fh: Any) -> None:
+            self._fh, self._done = fh, False
+
+        def __enter__(self) -> Wrapper:
+            return self
+
+        def __exit__(self, *_a: object) -> None:
+            self._fh.close()
+
+        def fileno(self) -> int:
+            return int(self._fh.fileno())
+
+        def read(self, n: int) -> bytes:
+            data = bytes(self._fh.read(n))
+            if not self._done:  # a writer touches the file after the first chunk was read
+                self._done = True
+                if how == "append":
+                    with open(target, "ab") as w:
+                        w.write(b"y")
+                else:
+                    st = os.stat(target)
+                    os.utime(target, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+            return data
+
+    monkeypatch.setattr(os, "fdopen", lambda fd, mode: Wrapper(real_fdopen(fd, mode)))
+    with pytest.raises(FileChangedError):
+        safefs.sha256_contained(tmp_path, "big")

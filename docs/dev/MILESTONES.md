@@ -34,7 +34,9 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] BQ005 (size prefilter + streamed SHA-256 via `safefs`; ZIP hashes from the verified stream)
 - [x] BQ003, BQ006, BQ007 as opt-in rules (CLI flags now, TOML in M4)
 - [x] BQ008 portability; glob matcher; incomplete reporting for unhashed files
-- [ ] CI for M3 (not pushed: needs explicit authorization)
+- [x] CI for M3: run 46869593332, attempt 2, 14/14 jobs green on a9099b7 (attempt 1 had one runner-side cancellation; see qa-evidence/M3.md)
+- [x] Closing review: files modified during hashing (hardened), containment, glob limits, exit codes, targeted mutation check, residual limitations
+- [ ] M3 closing-review changes (this commit) have not yet run on CI; M3 awaits approval to close
 
 ## M4 — Config and manifest
 - [ ] TOML config (strict schema); manifest schema + BQ200–BQ206; `manifest generate`

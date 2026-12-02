@@ -138,3 +138,7 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 
 ## ADR-029 - Unhashed is incomplete, not an error
 - **Decision:** a file that cannot be hashed (cap, budget, containment refusal, read error) is recorded and makes the scan INCOMPLETE, rather than raising BQ010 or being skipped, so a large legitimate file cannot fail the default gate while a gap is still never presented as a pass.
+
+## ADR-030 - Detect files that change while being hashed
+- **Decision:** `sha256_contained` takes `expected_size` (the listed size) and compares it, and size/mtime before vs after the streamed read, with the bytes read; a mismatch raises `FileChangedError`, recorded as `unhashed` ("file changed while it was being hashed") and making the scan INCOMPLETE. No digest of a possibly mixed-version file is ever used.
+- **Why:** a duplicate verdict from a half-written file would be a silent wrong answer. The check costs two `fstat` calls on the open descriptor. Same-size same-mtime rewrites remain undetectable (KL-045, KL-051).

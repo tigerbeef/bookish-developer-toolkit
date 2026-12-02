@@ -115,7 +115,8 @@ reported. Empty files are excluded (BQ001). Directories: only files sharing a si
 are hashed, always through `safefs.sha256_contained` (links are never followed), under a per-file
 (1 GiB) and total (4 GiB) byte budget. ZIPs: the hash is taken from the verified stream, so an entry
 with a bad CRC, wrong size or unsupported method is never hashed. Anything that could not be hashed
-makes the scan INCOMPLETE ("duplicate detection is partial"); it is never silently skipped.
+makes the scan INCOMPLETE ("duplicate detection is partial"); it is never silently skipped. A file whose size or
+mtime changes while it is being read is also treated as unhashed (KL-045).
 Hard links to one inode are reported as duplicates (KL-044).
 
 ### BQ006 - Unexpected file - warning (opt-in: `--allow GLOB`, repeatable)

@@ -217,17 +217,39 @@ def open_contained(
         raise ContainmentError("refused: path is a link, missing or not accessible") from exc
 
 
+class FileChangedError(BookishError):
+    """A file's size or modification time changed while it was being read."""
+
+
 def sha256_contained(
-    root: str | os.PathLike[str], rel: str, *, max_bytes: int | None = None
+    root: str | os.PathLike[str],
+    rel: str,
+    *,
+    max_bytes: int | None = None,
+    expected_size: int | None = None,
 ) -> str:
-    """SHA-256 of a contained file, streamed in 64 KiB chunks (used by M3 duplicate detection)."""
+    """SHA-256 of a contained file, streamed in 64 KiB chunks (used by M3 duplicate detection).
+
+    If ``expected_size`` is given, or the file's size or mtime differs between the start and the end
+    of the read, :class:`FileChangedError` is raised instead of returning a digest of content that
+    may be a mixture of versions. A same-size, same-mtime rewrite cannot be detected (KL-045).
+    """
     fd = open_contained(root, rel)
     digest = hashlib.sha256()
     total = 0
     with os.fdopen(fd, "rb") as fh:
+        before = os.fstat(fh.fileno())
         while chunk := fh.read(_CHUNK):
             total += len(chunk)
             if max_bytes is not None and total > max_bytes:
                 raise LimitError("file exceeds the hashing size limit")
             digest.update(chunk)
+        after = os.fstat(fh.fileno())
+    if (
+        (expected_size is not None and total != expected_size)
+        or before.st_size != after.st_size
+        or before.st_mtime_ns != after.st_mtime_ns
+        or total != after.st_size
+    ):
+        raise FileChangedError("file changed while it was being hashed")
     return digest.hexdigest()
