@@ -42,6 +42,7 @@ def test_render_no_findings() -> None:
         f"Bookish QA {__version__}\n"
         "Target: bundle (directory)\n"
         "Inspected: 1 file, 1 directory, 0 links, 0 other\n"
+        "Inspection: complete\n"
         "\n"
         "No findings.\n"
         "\n"

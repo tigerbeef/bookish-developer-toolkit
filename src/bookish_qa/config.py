@@ -21,6 +21,7 @@ class ZipLimits:
     max_total_bytes: int = 2 * 1024**3  # per archive, counted on real streamed output
     max_ratio: int = 100  # uncompressed : compressed
     ratio_min_bytes: int = 1024 * 1024  # ratio is not applied to smaller entries
+    max_seconds: float | None = 60.0  # wall-clock budget for one archive; None disables it
 
 
 @dataclass(frozen=True, slots=True)

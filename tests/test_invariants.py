@@ -102,11 +102,11 @@ def test_package_source_contains_no_mutating_calls() -> None:
 
 
 def test_os_open_is_only_used_with_read_only_probe_flags() -> None:
-    uses = [
+    uses = sorted(
         str(p.relative_to(REPO_ROOT))
         for p in SRC_ROOT.rglob("*.py")
         if re.search(r"\bos\.open\(", p.read_text(encoding="utf-8"))
-    ]
+    )
     assert uses == [
         str(Path("src/bookish_qa/sources/directory.py")),
         str(Path("src/bookish_qa/sources/zip_source.py")),

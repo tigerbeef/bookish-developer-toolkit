@@ -56,6 +56,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="error",
         help="exit with code 1 if any finding has at least this severity (default: error)",
     )
+    scan.add_argument(
+        "--require-complete",
+        action="store_true",
+        help="also exit 1 if the inspection was incomplete (encrypted, unsupported or "
+        "over-limit content, unreadable entries, ...)",
+    )
     return parser
 
 
@@ -67,15 +73,16 @@ def _harden_streams() -> None:
             reconfigure(errors="backslashreplace")
 
 
-def _run_scan(path: str, fail_on_text: str) -> int:
+def _run_scan(path: str, fail_on_text: str, *, require_complete: bool = False) -> int:
     fail_on = None if fail_on_text == "never" else Severity.parse(fail_on_text)
     try:
         result = scan_path(path)
     except InputError as exc:
         sys.stderr.write(f"bookish-qa: error: {exc}\n")
         return EXIT_INPUT
-    sys.stdout.write(render_text(result, fail_on))
-    return EXIT_FINDINGS if result.should_fail(fail_on) else EXIT_OK
+    sys.stdout.write(render_text(result, fail_on, require_complete=require_complete))
+    failed = result.should_fail(fail_on) or (require_complete and not result.complete)
+    return EXIT_FINDINGS if failed else EXIT_OK
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -87,7 +94,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help(sys.stdout)
         return EXIT_USAGE
     try:
-        return _run_scan(args.path, args.fail_on)
+        return _run_scan(args.path, args.fail_on, require_complete=args.require_complete)
     except Exception as exc:  # last-resort guard so the exit-code contract holds
         if os.environ.get("BOOKISH_QA_DEBUG"):
             traceback.print_exc()

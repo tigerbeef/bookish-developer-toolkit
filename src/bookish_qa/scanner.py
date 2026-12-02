@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import stat
 
+from bookish_qa.completeness import incomplete_reasons
 from bookish_qa.config import ScanConfig
 from bookish_qa.errors import InputError
 from bookish_qa.models import ScanResult
@@ -15,7 +16,11 @@ from bookish_qa.sources.directory import describe_error
 
 def _finish(source: Source) -> ScanResult:
     inventory = source.inventory()
-    return ScanResult(inventory=inventory, findings=tuple(run_rules(inventory)))
+    return ScanResult(
+        inventory=inventory,
+        findings=tuple(run_rules(inventory)),
+        incomplete_reasons=incomplete_reasons(inventory),
+    )
 
 
 def scan_directory(path: str | os.PathLike[str], config: ScanConfig | None = None) -> ScanResult:

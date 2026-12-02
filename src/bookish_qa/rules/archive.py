@@ -52,6 +52,7 @@ _LIMIT_TEXT = {
     "declared-size": "declares a size over the per-entry limit",
     "entry-bytes": "expanded past the per-entry size limit while streaming",
     "total-bytes": "hit the total decompressed size limit while streaming",
+    "time": "was still being read when the time budget ran out",
 }
 
 

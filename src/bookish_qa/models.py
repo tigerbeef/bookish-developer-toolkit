@@ -100,6 +100,11 @@ class Inventory:
 class ScanResult:
     inventory: Inventory
     findings: tuple[Finding, ...]
+    incomplete_reasons: tuple[str, ...] = ()  # empty: every entry was fully inspected
+
+    @property
+    def complete(self) -> bool:
+        return not self.incomplete_reasons
 
     def count(self, severity: Severity) -> int:
         return sum(1 for f in self.findings if f.severity is severity)

@@ -23,7 +23,9 @@ import os
 import re
 import stat
 import struct
+import time
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import BinaryIO
 
@@ -119,7 +121,7 @@ def _decode_name(raw: bytes, flags: int) -> tuple[str, bool]:
 def _classify_kind(raw: _Raw) -> tuple[EntryKind, str | None]:
     """Entry kind and special-entry label, from the name and the stored attributes."""
     name_is_dir = raw.name.endswith("/")
-    if raw.made_by >> 8 == 3:  # created on Unix: high 16 bits of the attributes are st_mode
+    if raw.made_by >> 8 in (3, 19):  # created on Unix: high 16 bits of the attributes are st_mode
         mode = raw.attrs >> 16
         fmt = stat.S_IFMT(mode)
         labels = {
@@ -161,9 +163,16 @@ class ZipSource:
 
     kind = "zip"
 
-    def __init__(self, path: str | os.PathLike[str], *, limits: ZipLimits | None = None) -> None:
+    def __init__(
+        self,
+        path: str | os.PathLike[str],
+        *,
+        limits: ZipLimits | None = None,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
         self._path = os.fspath(path)
         self._limits = limits or ZipLimits()
+        self._clock = clock or time.monotonic
         self.root_name = os.path.basename(os.path.realpath(self._path)) or "<archive>"
 
     def inventory(self) -> Inventory:
@@ -182,7 +191,7 @@ class ZipSource:
             os.close(fd)
             raise
         with os.fdopen(fd, "rb") as fh:
-            parser = _Parser(fh, size, self._limits)
+            parser = _Parser(fh, size, self._limits, self._clock)
             entries, issues = parser.run()
         return Inventory(
             root_name=self.root_name,
@@ -193,11 +202,27 @@ class ZipSource:
 
 
 class _Parser:
-    def __init__(self, fh: BinaryIO, size: int, limits: ZipLimits) -> None:
+    def __init__(
+        self, fh: BinaryIO, size: int, limits: ZipLimits, clock: Callable[[], float]
+    ) -> None:
         self.fh = fh
         self.size = size
         self.lim = limits
         self.state = _State()
+        self.clock = clock
+        self.deadline = None if limits.max_seconds is None else clock() + limits.max_seconds
+        self.timed_out = False
+
+    def _expired(self) -> bool:
+        if self.timed_out:
+            return True
+        if self.deadline is not None and self.clock() > self.deadline:
+            self.timed_out = True
+            self.state.add(
+                "limit",
+                "Time budget exhausted; remaining content was not inspected.",
+            )
+        return self.timed_out
 
     # -- orchestration -----------------------------------------------------------------------
 
@@ -363,6 +388,8 @@ class _Parser:
 
     def _check_local_headers(self, raws: list[_Raw], cd_off: int) -> None:
         for raw in raws:
+            if self._expired():
+                return
             if raw.offset + 30 > cd_off:
                 self.state.add(
                     "invalid", f"Local header of '{raw.name}' lies outside the data area."
@@ -420,9 +447,16 @@ class _Parser:
             kind, special = _classify_kind(raw)
             name, undecodable = _decode_name(raw.raw_name, raw.flags)
             pre_limit: str | None = None
-            encrypted = bool(raw.flags & 1) or raw.method == _AES_METHOD
+            encrypted = bool(raw.flags & 0x2041) or raw.method == _AES_METHOD
             skipped: str | None = None
-            if raw.data_start < 0:
+            if kind is EntryKind.DIRECTORY and (raw.csize or raw.usize):
+                self.state.add(
+                    "invalid",
+                    f"Directory entry '{name}' carries data that is not inspected.",
+                )
+            if kind is not EntryKind.DIRECTORY and self._expired():
+                skipped = "time budget exhausted"
+            elif raw.data_start < 0:
                 skipped = "damaged structure"
             elif special:
                 skipped = "special entry"
@@ -458,6 +492,8 @@ class _Parser:
                         "inspected.",
                     )
                 nested = nested or result.nested
+                if result.limit == "time":
+                    self._expired()
             facts = ArchiveFacts(
                 method=raw.method,
                 compressed_size=raw.csize,
@@ -529,6 +565,9 @@ class _Parser:
                 except zlib.error:
                     res.corrupt = True
                     break
+            if self._expired():
+                res.limit = "time"
+                break
             if piece:
                 res.actual += len(piece)
                 crc = zlib.crc32(piece, crc)
