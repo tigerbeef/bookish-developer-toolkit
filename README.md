@@ -7,9 +7,9 @@ Open-source tools for digital productivity, automation, and template development
 products: templates, ebooks, software packages and downloadable bundles. It is being built to
 help creators and developers find problems *before* they release.
 
-> **Status: pre-alpha (milestone M1).** Implemented: read-only **directory** scanning with five
-> rules and a text report. **Not yet implemented:** ZIP scanning, configuration, duplicate
-> detection, manifests, JSON/Markdown reports. Tests have so far been executed on Windows with
+> **Status: pre-alpha (milestone M2).** Implemented: read-only scanning of **directories and ZIP
+> archives** (archives are never extracted) with 14 rules and a text report. **Not yet implemented:**
+> configuration, duplicate-content detection, manifests, JSON/Markdown reports. Tests have so far been executed on Windows with
 > Python 3.11 only; other platforms are unverified. The package is not published on PyPI.
 > See [docs/rules.md](docs/rules.md) and [docs/dev/MILESTONES.md](docs/dev/MILESTONES.md).
 
@@ -38,6 +38,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 .venv\Scripts\bookish-qa scan path\to\folder
 .venv\Scripts\bookish-qa scan path\to\folder --fail-on warning
+.venv\Scripts\bookish-qa scan path\to\bundle.zip
 ```
 
 Exit codes: `0` pass · `1` findings at/above `--fail-on` (default `error`) · `2` usage error ·

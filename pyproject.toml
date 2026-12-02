@@ -79,9 +79,12 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S603", "PTH"]
+"tests/**" = ["S101", "S603", "PTH", "PT018"]
+"benchmarks/**" = ["T201", "E501", "S", "PTH"]
 # Low-level os.* calls are deliberate here: lstat/no-follow semantics matter for safety.
 "src/bookish_qa/sources/directory.py" = ["PTH"]
+"src/bookish_qa/sources/zip_source.py" = ["PTH"]
+"src/bookish_qa/scanner.py" = ["PTH"]
 
 [tool.mypy]
 python_version = "3.11"

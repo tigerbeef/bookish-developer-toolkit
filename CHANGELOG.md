@@ -6,6 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added (M2)
+- `bookish-qa scan bundle.zip`: read-only ZIP inspection with a dedicated bounded parser. Archives
+  are never extracted or executed; limits apply to bytes actually streamed.
+- Rules BQ100-BQ108 (unsafe paths, compression ratio, limits, encryption, integrity, duplicates,
+  special entries, nested archives, invalid structure).
+- Synthetic hostile-archive test fixtures, property-based fuzz tests, resource-limit tests,
+  `benchmarks/bench_zip.py`.
+
+### Changed (M1 follow-up)
+- Files that look like placeholders (cloud/offline/recall attributes) are never opened.
+- CI actions pinned to full commit SHAs; CI runs on pushes to `m*/**` branches.
+
 ### Added (M1)
 - `bookish-qa scan PATH [--fail-on]`: read-only directory scanner; child links, junctions and
   reparse points are reported and never followed.

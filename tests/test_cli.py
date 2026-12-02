@@ -105,7 +105,7 @@ def test_scan_file_path_is_input_error(tmp_path: Path, capsys: pytest.CaptureFix
     f = tmp_path / "a.zip"
     f.write_bytes(b"x")
     assert main(["scan", str(f)]) == EXIT_INPUT
-    assert "not a directory" in capsys.readouterr().err
+    assert "not a ZIP archive" in capsys.readouterr().err
 
 
 def test_internal_error_maps_to_exit_3(
@@ -114,7 +114,7 @@ def test_internal_error_maps_to_exit_3(
     def boom(_path: str) -> None:
         raise RuntimeError("/private/path/leak")
 
-    monkeypatch.setattr(cli_module, "scan_directory", boom)
+    monkeypatch.setattr(cli_module, "scan_path", boom)
     monkeypatch.delenv("BOOKISH_QA_DEBUG", raising=False)
     assert main(["scan", "."]) == EXIT_INPUT
     err = capsys.readouterr().err
@@ -129,7 +129,7 @@ def test_debug_env_prints_traceback(
     def boom(_path: str) -> None:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(cli_module, "scan_directory", boom)
+    monkeypatch.setattr(cli_module, "scan_path", boom)
     monkeypatch.setenv("BOOKISH_QA_DEBUG", "1")
     assert main(["scan", "."]) == EXIT_INPUT
     assert "Traceback" in capsys.readouterr().err
@@ -197,3 +197,20 @@ def test_unencodable_names_do_not_crash_the_report(tmp_path: Path) -> None:
     result = _run("scan", str(tmp_path), env_extra={"PYTHONIOENCODING": "ascii"}, isolated=False)
     assert result.returncode == EXIT_OK
     assert "caf\\xe9.txt" in result.stdout
+
+
+def test_scan_zip_clean_and_hostile(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from .zipbuilder import Member, build_zip
+
+    clean = tmp_path / "clean.zip"
+    clean.write_bytes(build_zip([Member("a.txt", b"hello")]))
+    assert main(["scan", str(clean)]) == EXIT_OK
+    assert "Target: clean.zip (zip)" in capsys.readouterr().out
+
+    hostile = tmp_path / "hostile.zip"
+    hostile.write_bytes(build_zip([Member("../evil.txt", b"x")]))
+    assert main(["scan", str(hostile)]) == EXIT_FINDINGS
+    out = capsys.readouterr().out
+    assert "BQ100" in out and str(tmp_path) not in out
+    assert main(["scan", str(hostile), "--fail-on", "never"]) == EXIT_OK
+    assert not (tmp_path.parent / "evil.txt").exists()

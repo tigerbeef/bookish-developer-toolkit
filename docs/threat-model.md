@@ -1,7 +1,7 @@
 # Threat model and safety requirements
 
 Inputs (folders, ZIPs, manifests, config) are untrusted. Requirements below are normative for
-M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; sections 1 (archives) and 2 (output) are **design only**.
+M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; section 2 (output) is **design only**. Status after M2: **section 1 (archive limits) is implemented for ZIP scanning** (R-01 to R-08; R-09 wall-clock budget is not implemented, see KL-032) and tested with synthetic hostile fixtures.
 
 ## 1. Archive resource limits
 

@@ -1,6 +1,6 @@
 """Command-line entry point.
 
-Implemented: ``scan <directory>`` (read-only). Planned: ZIP scanning, config, JSON/Markdown
+Implemented: ``scan <directory | zip>`` (read-only). Planned: config, JSON/Markdown
 reports, manifests (later milestones). The CLI writes only to stdout/stderr.
 """
 
@@ -16,7 +16,7 @@ from bookish_qa import __version__
 from bookish_qa.errors import InputError
 from bookish_qa.models import Severity
 from bookish_qa.reporting import render_text
-from bookish_qa.scanner import scan_directory
+from bookish_qa.scanner import scan_path
 
 # Exit-code contract (documented in docs/architecture.md).
 EXIT_OK = 0
@@ -43,12 +43,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     scan = sub.add_parser(
         "scan",
-        help="scan a directory (read-only)",
+        help="scan a directory or a ZIP archive (read-only)",
         description=(
-            "Scan a directory tree without modifying it. Symbolic links are never followed."
+            "Scan a directory tree or a ZIP archive without modifying it. Links are never "
+            "followed and archives are never extracted."
         ),
     )
-    scan.add_argument("path", help="directory to scan")
+    scan.add_argument("path", help="directory or ZIP file to scan")
     scan.add_argument(
         "--fail-on",
         choices=_FAIL_ON_CHOICES,
@@ -69,7 +70,7 @@ def _harden_streams() -> None:
 def _run_scan(path: str, fail_on_text: str) -> int:
     fail_on = None if fail_on_text == "never" else Severity.parse(fail_on_text)
     try:
-        result = scan_directory(path)
+        result = scan_path(path)
     except InputError as exc:
         sys.stderr.write(f"bookish-qa: error: {exc}\n")
         return EXIT_INPUT

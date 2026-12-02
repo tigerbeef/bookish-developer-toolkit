@@ -17,3 +17,6 @@ Chronological record of changes. One row per change set. Evidence links point to
 | DR-0010 | 2026-12-01 | M1 | Tests: 128 passing (3 platform skips), 99% coverage; read-only guard, snapshots, hostile-input, junction/symlink, privacy and mutation checks. | [M1](qa-evidence/M1.md) |
 | DR-0011 | 2026-12-01 | M1 | Defect fixed: missing scan root message. Environment issue documented: pytest temp cleanup on Windows (KL-014). | [M1](qa-evidence/M1.md) |
 | DR-0012 | 2026-12-01 | M1 | Docs: `docs/rules.md` (implemented vs planned), architecture/threat-model status, registers updated. | — |
+| DR-0013 | 2026-12-01 | M1 | Pre-publication audit (history, detect-secrets, paths, identity, license); Actions pinned to SHAs. Cloud-placeholder files are no longer opened. | [audit](qa-evidence/pre-publication-audit.md) |
+| DR-0014 | 2026-12-01 | M1 | Pushed `m0/scaffold` and `m1/directory-scanner` (authorized). CI first run green; stricter POSIX skip check added; 3 workflow iterations needed (YAML error, then skip policy). | [CI](qa-evidence/ci-m1.md) |
+| DR-0015 | 2026-12-01 | M2 | Branch `m2/zip-source`: ZipSource, rules BQ100-BQ108, hostile fixtures, fuzz tests, benchmark script. Not pushed. | [M2](qa-evidence/M2.md) |

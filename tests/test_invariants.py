@@ -107,4 +107,28 @@ def test_os_open_is_only_used_with_read_only_probe_flags() -> None:
         for p in SRC_ROOT.rglob("*.py")
         if re.search(r"\bos\.open\(", p.read_text(encoding="utf-8"))
     ]
-    assert uses == [str(Path("src/bookish_qa/sources/directory.py"))]
+    assert uses == [
+        str(Path("src/bookish_qa/sources/directory.py")),
+        str(Path("src/bookish_qa/sources/zip_source.py")),
+    ]
+
+
+def test_archive_sources_never_use_stdlib_archive_modules_or_extraction() -> None:
+    """The ZIP source has its own bounded parser; stdlib archive modules are not imported."""
+    pattern = re.compile(r"^\s*(import|from)\s+(zipfile|tarfile|shutil|gzip|bz2|lzma)", re.M)
+    offenders = [
+        str(p.relative_to(REPO_ROOT))
+        for p in SRC_ROOT.rglob("*.py")
+        if pattern.search(p.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
+
+
+def test_zip_source_opens_read_only_and_never_executes_content() -> None:
+    text = (SRC_ROOT / "sources" / "zip_source.py").read_text(encoding="utf-8")
+    start = text.index("_OPEN_FLAGS = (")
+    flags = text[start : text.index(")", start)]
+    assert "O_RDONLY" in flags
+    assert not re.search(r"O_(WRONLY|RDWR|CREAT|TRUNC|APPEND)", text)
+    assert not re.search(r"(?<![\w.])(exec|eval|compile|__import__)\(", text)
+    assert not re.search(r"importlib|os\.system|os\.exec|\.extract", text)

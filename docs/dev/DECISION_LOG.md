@@ -80,3 +80,32 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 ## ADR-014 — Read-only is enforced by tests, not only by convention
 - **Decision:** `read_only_guard()` (blocks write opens, mutating `os.*`, `os.read`, builtin
   `open`) wraps real scans; content-aware before/after snapshots; static source tripwires.
+
+## ADR-015 — Own ZIP parser instead of `zipfile`
+- **Decision:** parse the End-of-Central-Directory and central directory ourselves; do not import
+  `zipfile`/`tarfile`. Checked by a test.
+- **Why:** `zipfile` loads the whole central directory on open and trusts header sizes; limits must
+  be applied before anything large is read, and on streamed bytes.
+- **Consequences:** more code to maintain and fuzz. Unsupported: split archives, prepended data
+  (self-extracting), trailing data after the comment.
+
+## ADR-016 — Hostile archives are findings, non-ZIP input is an input error
+- **Decision:** limit hits and structural damage become BQ102/BQ108 findings (exit 1), so a report
+  explains why. A file with no ZIP signature and no end record raises `InputError` (exit 3).
+
+## ADR-017 — Rule scoping by source kind
+- **Decision:** rules declare the inventory kinds they apply to. BQ009/BQ010 are directory-only;
+  BQ001/BQ002/BQ004 run on both.
+
+## ADR-018 — BQ109-BQ111 folded into BQ108/BQ102
+- **Decision:** the user-approved M2 scope is BQ100-BQ108, so unsupported-method, overlap and
+  oversized-metadata conditions are reported under BQ108/BQ102 rather than new IDs.
+
+## ADR-019 — Directory containment is documented as best-effort (KL-015)
+- **Decision:** no complete-containment claim; fd-based POSIX traversal deferred to M6.
+- **Why:** it cannot be verified on the Windows development host and would be untested code in a
+  safety-critical path; residual impact is limited because the scanner never reads contents.
+
+## ADR-020 — Placeholder-like files are never opened
+- **Decision:** files with reparse/offline/recall attributes are listed, not probed, to avoid
+  unintended cloud downloads.

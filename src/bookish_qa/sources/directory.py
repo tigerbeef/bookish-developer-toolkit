@@ -113,9 +113,7 @@ class DirSource:
         except OSError as exc:
             raise InputError(f"cannot access scan path: {describe_error(exc)}") from exc
         if not stat.S_ISDIR(st.st_mode):
-            raise InputError(
-                "scan path is not a directory (archive scanning is planned for a later milestone)"
-            )
+            raise InputError("scan path is not a directory")
         self._root = os.path.realpath(raw)
         self.root_name = os.path.basename(self._root.rstrip("\\/")) or "<root>"
         self._max_entries = max_entries

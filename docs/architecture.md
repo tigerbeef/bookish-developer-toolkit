@@ -1,6 +1,6 @@
 # Architecture (Phase 1 design)
 
-Status legend: **Implemented (M1)** — directory scanning, models, rules BQ001/BQ002/BQ004/BQ009/BQ010,
+Status legend (M2 adds read-only ZIP inspection, rules BQ100-BQ108): **Implemented (M1)** — directory scanning, models, rules BQ001/BQ002/BQ004/BQ009/BQ010,
 text report, `scan` command, exit codes. **Planned** — everything else on this page (ZIP sources,
 config, other rules, JSON/Markdown reports, manifests, output files). See
 [rules.md](rules.md) for the per-rule status.

@@ -33,6 +33,26 @@ class EntryKind(enum.Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class ArchiveFacts:
+    """Facts observed about one ZIP entry. Rules judge them; the source never extracts anything."""
+
+    method: int
+    compressed_size: int
+    declared_size: int
+    actual_size: int | None = None  # bytes produced by streaming (None if not decompressed)
+    encrypted: bool = False
+    crc_ok: bool | None = None  # None: not verified
+    unsafe: tuple[str, ...] = ()  # reasons the stored name is unsafe to extract
+    special: str | None = None  # symlink / device / fifo / socket
+    nested: str | None = None  # detected nested archive type
+    ratio_exceeded: bool = False
+    size_mismatch: bool = False
+    corrupt: bool = False  # compressed stream invalid, truncated or ends inconsistently
+    limit: str | None = None  # streamed/declared size limit that stopped inspection
+    skipped: str | None = None  # why content was not inspected
+
+
+@dataclass(frozen=True, slots=True)
 class Entry:
     """One filesystem object. ``error`` is set when it could not be inspected reliably."""
 
@@ -40,6 +60,15 @@ class Entry:
     kind: EntryKind
     size: int | None = None
     error: str | None = None
+    archive: ArchiveFacts | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ArchiveIssue:
+    """An archive-level problem. ``code``: invalid | limit | ratio | unsupported."""
+
+    code: str
+    message: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +90,7 @@ class Inventory:
     root_name: str
     source_kind: str
     entries: tuple[Entry, ...]
+    issues: tuple[ArchiveIssue, ...] = ()
 
     def count(self, kind: EntryKind) -> int:
         return sum(1 for e in self.entries if e.kind is kind)

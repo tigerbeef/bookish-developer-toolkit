@@ -14,7 +14,7 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] Registers: development, decision log, known limitations, QA evidence
 - [ ] CI verified on GitHub (blocked: requires push, not authorized)
 
-## M1 — Models, DirSource, inventory, text report (complete locally, awaiting approval)
+## M1 — Models, DirSource, inventory, text report (approved; CI green on Windows/macOS/Linux, Python 3.11-3.14)
 - [x] `Entry`/`Inventory`/`Finding`/`ScanResult` models; `DirSource` never follows child links
 - [x] Windows junction / reparse-point detection (verified by an executed test on Windows)
 - [x] Rules BQ001, BQ002, BQ004, BQ009, BQ010 ([rules.md](../rules.md))
@@ -23,7 +23,7 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] `bookish-qa scan PATH [--fail-on]`; exit codes 0/1/2/3 wired
 - [x] Read-only proof: before/after snapshots, strict `read_only_guard`, static tripwires
 - [x] Mutation spot-checks of safety code
-- [ ] POSIX-only and Python 3.12–3.14 / Linux / macOS verification (needs CI run; not authorized)
+- [x] Linux/macOS/Windows x Python 3.11-3.14 CI matrix green (run 46809455788, commit 828c50f)
 - [ ] Known gap: POSIX fd-based traversal to close the parent-swap TOCTOU race (see KL-015)
 
 ## M2 — ZipSource and archive safety
@@ -42,3 +42,15 @@ No push, PyPI publish or public release happens without explicit authorization.
 
 ## M6 — Hardening and docs
 - [ ] README/user docs, self-scan in CI, cross-platform evidence, v0.1.0 candidate (not released)
+
+## M2 — ZipSource and archive rules BQ100-BQ108 (complete locally; not pushed; awaiting approval)
+- [x] `ZipSource` with own bounded central-directory parser (no `zipfile`)
+- [x] EOCD pre-flight (entry count, central-directory size, comment), ZIP64, split-archive rejection
+- [x] Streamed limits: per-entry, total, ratio; 64 KiB chunks; memory-bound test
+- [x] STORED/DEFLATE only; other methods reported
+- [x] Local/central header agreement, offsets, overlapping-entry detection
+- [x] Rules BQ100-BQ108; nested archives never opened; links/special entries never read
+- [x] Synthetic fixtures generated at test time; fuzz/property tests; resource-limit tests
+- [x] `scan` dispatches directory vs ZIP; exit codes unchanged
+- [ ] CI on M2 (not pushed: needs explicit authorization)
+- [ ] R-09 wall-clock budget (not implemented)
