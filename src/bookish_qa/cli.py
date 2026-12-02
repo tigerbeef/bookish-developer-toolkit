@@ -1,22 +1,30 @@
 """Command-line entry point.
 
-M0 ships only the skeleton: ``--version`` and ``--help``. No filesystem access happens
-here. Scanning arrives in later milestones and will remain read-only by default.
+Implemented: ``scan <directory>`` (read-only). Planned: ZIP scanning, config, JSON/Markdown
+reports, manifests (later milestones). The CLI writes only to stdout/stderr.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import traceback
 from collections.abc import Sequence
 
 from bookish_qa import __version__
+from bookish_qa.errors import InputError
+from bookish_qa.models import Severity
+from bookish_qa.reporting import render_text
+from bookish_qa.scanner import scan_directory
 
-# Exit-code contract (documented in docs/architecture.md; stable from v0.1.0).
+# Exit-code contract (documented in docs/architecture.md).
 EXIT_OK = 0
 EXIT_FINDINGS = 1  # findings at or above the --fail-on severity
 EXIT_USAGE = 2  # bad arguments or invalid configuration
-EXIT_INPUT = 3  # unreadable input or internal error
+EXIT_INPUT = 3  # unreadable input, limit exceeded, or internal error
+
+_FAIL_ON_CHOICES = ("error", "warning", "info", "never")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,13 +40,55 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", metavar="COMMAND")
+    scan = sub.add_parser(
+        "scan",
+        help="scan a directory (read-only)",
+        description=(
+            "Scan a directory tree without modifying it. Symbolic links are never followed."
+        ),
+    )
+    scan.add_argument("path", help="directory to scan")
+    scan.add_argument(
+        "--fail-on",
+        choices=_FAIL_ON_CHOICES,
+        default="error",
+        help="exit with code 1 if any finding has at least this severity (default: error)",
+    )
     return parser
+
+
+def _harden_streams() -> None:
+    """Never crash on unencodable names; degrade to backslash escapes."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="backslashreplace")
+
+
+def _run_scan(path: str, fail_on_text: str) -> int:
+    fail_on = None if fail_on_text == "never" else Severity.parse(fail_on_text)
+    try:
+        result = scan_directory(path)
+    except InputError as exc:
+        sys.stderr.write(f"bookish-qa: error: {exc}\n")
+        return EXIT_INPUT
+    sys.stdout.write(render_text(result, fail_on))
+    return EXIT_FINDINGS if result.should_fail(fail_on) else EXIT_OK
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return a process exit code."""
     parser = build_parser()
-    parser.parse_args(argv)
-    # No subcommands exist yet (arrive from M1). Show help and signal a usage error.
-    parser.print_help(sys.stdout)
-    return EXIT_USAGE
+    args = parser.parse_args(argv)
+    _harden_streams()
+    if args.command is None:
+        parser.print_help(sys.stdout)
+        return EXIT_USAGE
+    try:
+        return _run_scan(args.path, args.fail_on)
+    except Exception as exc:  # last-resort guard so the exit-code contract holds
+        if os.environ.get("BOOKISH_QA_DEBUG"):
+            traceback.print_exc()
+        sys.stderr.write(f"bookish-qa: internal error ({type(exc).__name__}); please report it\n")
+        return EXIT_INPUT

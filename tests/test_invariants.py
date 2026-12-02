@@ -79,3 +79,32 @@ def test_no_secret_like_strings_in_repo() -> None:
         if any(pattern.search(text) for pattern in SECRET_PATTERNS):
             offenders.append(str(path.relative_to(REPO_ROOT)))
     assert offenders == []
+
+
+SRC_ROOT = REPO_ROOT / "src" / "bookish_qa"
+# Calls that could mutate the filesystem or extract archives. The package must contain none.
+FORBIDDEN_SOURCE_PATTERNS = (
+    re.compile(r"\b(shutil|tempfile|subprocess)\b"),
+    re.compile(r"\bos\.(remove|unlink|rmdir|rename|replace|mkdir|makedirs|chmod|utime|symlink|link|truncate)\b"),
+    re.compile(r"\.(write_text|write_bytes|unlink|rmdir|mkdir|touch|rename|replace|symlink_to|chmod|extract|extractall)\("),
+    re.compile(r"(?<![\w.])open\("),  # builtin open(); os.open is checked separately below
+)  # fmt: skip
+
+
+def test_package_source_contains_no_mutating_calls() -> None:
+    offenders = []
+    for path in SRC_ROOT.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for pattern in FORBIDDEN_SOURCE_PATTERNS:
+            if pattern.search(text):
+                offenders.append(f"{path.relative_to(REPO_ROOT)}: {pattern.pattern}")
+    assert offenders == []
+
+
+def test_os_open_is_only_used_with_read_only_probe_flags() -> None:
+    uses = [
+        str(p.relative_to(REPO_ROOT))
+        for p in SRC_ROOT.rglob("*.py")
+        if re.search(r"\bos\.open\(", p.read_text(encoding="utf-8"))
+    ]
+    assert uses == [str(Path("src/bookish_qa/sources/directory.py"))]

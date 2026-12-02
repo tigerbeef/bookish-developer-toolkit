@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added (M1)
+- `bookish-qa scan PATH [--fail-on]`: read-only directory scanner; child links, junctions and
+  reparse points are reported and never followed.
+- Rules BQ001, BQ002, BQ004, BQ009, BQ010; deterministic, terminal-injection-safe text report
+  with scan-root-relative paths only.
+- Exit codes 0/1/2/3 and a last-resort internal-error guard.
+- Tests: read-only guard, content-aware snapshots, hostile-input, junction/symlink, privacy.
+
 ### Added
 - M0 scaffold: `src/` package layout, `bookish-qa --version`, strict lint/type/test tooling,
   GitHub Actions CI (build only; no publishing), and project registers under `docs/dev/`.

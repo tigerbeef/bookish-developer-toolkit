@@ -41,3 +41,42 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 ## ADR-007 — Existing repository and history are authoritative
 - **Decision:** Work on the existing `tigerbeef/bookish-developer-toolkit` clone on a local
   feature branch; no history rewrite, no unrelated history; no push without authorization.
+
+## ADR-008 — Child links are recorded, never followed; only the root is resolved
+- **Decision:** `lstat` semantics below the root. Symlinks, junctions and name-surrogate reparse
+  points (tags `0xA000000C`, `0xA0000003`) become `SYMLINK` entries (BQ009); targets are not read
+  or reported. The user-supplied root may itself be a link and is resolved exactly once.
+- **Consequences:** A scan cannot leave the root through a link. Other reparse points (e.g. cloud
+  placeholders) are treated as ordinary entries (KL-019).
+
+## ADR-009 — Readability is probed with a read-only, non-blocking, no-follow `open`
+- **Decision:** For each regular file: `os.open(O_RDONLY|O_NOFOLLOW|O_NONBLOCK|...)`, `fstat` must
+  report a regular file of the listed size, then close. Contents are never read.
+- **Consequences:** BQ010 detects permission problems and type/size changes mid-scan. Cost: one
+  open per file (not yet benchmarked, KL-025).
+
+## ADR-010 — Output is sanitised against terminal injection
+- **Decision:** File names are attacker-controlled. Every dynamic string is rendered through
+  `sanitize()`; non-printable characters (controls, ESC, bidi overrides, lone surrogates) become
+  visible escapes. Streams use `errors="backslashreplace"`.
+- **Consequences:** Reports are safe to print; names with such characters appear escaped.
+
+## ADR-011 — Error text is path-free
+- **Decision:** `describe_error()` maps `OSError`s to short fixed phrases; exception messages are
+  never forwarded. The CLI maps unexpected exceptions to exit 3 with only the exception type
+  (full traceback only with `BOOKISH_QA_DEBUG`).
+- **Consequences:** Less diagnostic detail by default, no leakage of absolute paths.
+
+## ADR-012 — Exit semantics for `scan`
+- **Decision:** `--fail-on {error,warning,info,never}` (default `error`). 0 = pass, 1 = findings at
+  or above gate, 2 = usage error (argparse), 3 = input error/limit/internal error. BQ010 is an
+  error, so incomplete scans fail by default.
+
+## ADR-013 — BQ004 uses built-in heuristic lists with template exemptions
+- **Decision:** Fixed name patterns (see rules.md); `*.key` deliberately excluded (Apple Keynote);
+  `.example/.sample/.template/.dist` suffixes exempt. Configurability deferred to M4.
+- **Consequences:** Possible false positives/negatives until configuration exists (KL-020).
+
+## ADR-014 — Read-only is enforced by tests, not only by convention
+- **Decision:** `read_only_guard()` (blocks write opens, mutating `os.*`, `os.read`, builtin
+  `open`) wraps real scans; content-aware before/after snapshots; static source tripwires.

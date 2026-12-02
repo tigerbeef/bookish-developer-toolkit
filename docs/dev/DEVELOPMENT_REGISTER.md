@@ -12,3 +12,8 @@ Chronological record of changes. One row per change set. Evidence links point to
 | DR-0005 | 2026-12-01 | M0 | CI workflow (lint, types, 3 OS × 4 Python versions, build + `twine check`; no publishing), Dependabot, PR/issue templates. | [M0](qa-evidence/M0.md) |
 | DR-0006 | 2026-12-01 | M0 | Design docs: architecture, threat model (archive limits R-01..R-09, output safety O-01..O-07). Registers created. | — |
 | DR-0007 | 2026-12-01 | M0 | Tripwire tests: no network-module imports; no credential-like files/strings in repo. | [M0](qa-evidence/M0.md) |
+| DR-0008 | 2026-12-01 | M0 | M0 committed locally as `4a4b0fd` on `m0/scaffold` using a repository-local identity (`tigerbeef`, GitHub noreply email; user-approved). Global git config untouched. Nothing pushed. | `git log` |
+| DR-0009 | 2026-12-01 | M1 | Branch `m1/directory-scanner` (from M0 commit). Models, config, errors, `DirSource`, rules BQ001/002/004/009/010, scanner, text renderer, `scan` CLI. | [M1](qa-evidence/M1.md) |
+| DR-0010 | 2026-12-01 | M1 | Tests: 128 passing (3 platform skips), 99% coverage; read-only guard, snapshots, hostile-input, junction/symlink, privacy and mutation checks. | [M1](qa-evidence/M1.md) |
+| DR-0011 | 2026-12-01 | M1 | Defect fixed: missing scan root message. Environment issue documented: pytest temp cleanup on Windows (KL-014). | [M1](qa-evidence/M1.md) |
+| DR-0012 | 2026-12-01 | M1 | Docs: `docs/rules.md` (implemented vs planned), architecture/threat-model status, registers updated. | — |

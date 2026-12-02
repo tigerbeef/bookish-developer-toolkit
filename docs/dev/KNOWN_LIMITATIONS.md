@@ -15,3 +15,16 @@
 | KL-011 | No global git identity on this machine. A repository-local identity (`tigerbeef` + GitHub noreply email, user-approved) is used. | Commits made elsewhere need their own identity | Resolved for this clone |
 | KL-012 | Hygiene test is pattern-based and is not a secrets scanner. | Secrets could slip through | Consider gitleaks in CI later |
 | KL-013 | `.gitattributes` forces LF; verified that existing LICENSE/README content is unchanged. | — | — |
+| KL-014 | Under Windows / CPython 3.11.0 / pytest 9.2, pytest cannot delete its own old temp `*current` symlinks and leaves an unclosed `ScandirIterator`. Two narrow `filterwarnings` ignores keep the suite green. Stuck folders accumulate in the system temp dir. | Local noise only; could mask unrelated pytest cleanup warnings | Re-evaluate on newer Python/pytest; CI uses fresh runners |
+| KL-015 | Directory traversal is path-based. A parent directory swapped for a link *between* the pre-descent `lstat` re-check and `scandir` is a residual race; files use `O_NOFOLLOW` but intermediate components are not pinned. | Narrow TOCTOU window | POSIX `openat`/fd-based traversal (M6 hardening) |
+| KL-016 | Hard links are not detected; each name is a separate file. | Duplicate-looking entries | M3 (duplicates) |
+| KL-017 | Windows paths longer than 260 characters get no special long-path handling and may surface as BQ010. | Incomplete scans of deep trees | Evaluate in M6 |
+| KL-018 | On Windows, directory-listing sizes can be stale for files being actively written, which can produce a false "size differs" BQ010. | Rare false error | Document; consider retry |
+| KL-019 | Non-name-surrogate reparse points (e.g. OneDrive placeholders) are treated as regular files; the probe open may trigger hydration. | Possible unexpected downloads | Detect and report (M6) |
+| KL-020 | BQ004/BQ001 pattern lists and exemptions are built in and not configurable until M4; heuristics (e.g. public `.pem`) can false-positive. | Noise | M4 config |
+| KL-021 | The scan is not a point-in-time snapshot; concurrent changes are detected per entry only at probe time. | Inconsistent view possible | Documented; BQ010 reports detected cases |
+| KL-022 | Only Windows 11 + CPython 3.11.0 has executed the tests. POSIX-only tests (permission denied, control-character names) were skipped. No Linux/macOS/3.12–3.14 evidence. | Cross-platform support unproven | CI after authorized push |
+| KL-023 | Symlink tests skip when the OS denies symlink creation (they ran on this machine). | Coverage varies by environment | CI on Linux/macOS/Windows |
+| KL-024 | Scope: directory scans only. No ZIP, config, `--output`, JSON/Markdown reports, `rules` listing or manifests yet. | Features planned, not available | M2–M5 |
+| KL-025 | No performance or memory benchmarks. Default limits (1,000,000 entries, depth 256) are untested at scale; one open per file. | Unknown behaviour on huge trees | Benchmark in M6 |
+| KL-026 | Display names are escaped but homoglyph/confusable or Unicode-normalisation issues are not flagged. | Visually deceptive names | BQ008 (M3) |

@@ -7,9 +7,11 @@ Open-source tools for digital productivity, automation, and template development
 products: templates, ebooks, software packages and downloadable bundles. It is being built to
 help creators and developers find problems *before* they release.
 
-> **Status: pre-alpha (milestone M0).** The repository scaffold, CI and project registers exist.
-> **There is no scanning functionality yet.** The first scanner arrives in milestone M1; see
-> [docs/dev/MILESTONES.md](docs/dev/MILESTONES.md). The package is not published on PyPI.
+> **Status: pre-alpha (milestone M1).** Implemented: read-only **directory** scanning with five
+> rules and a text report. **Not yet implemented:** ZIP scanning, configuration, duplicate
+> detection, manifests, JSON/Markdown reports. Tests have so far been executed on Windows with
+> Python 3.11 only; other platforms are unverified. The package is not published on PyPI.
+> See [docs/rules.md](docs/rules.md) and [docs/dev/MILESTONES.md](docs/dev/MILESTONES.md).
 
 ### Design principles
 
@@ -29,18 +31,23 @@ missing/empty file detection, manifest validation, and JSON and Markdown reports
 Details: [docs/architecture.md](docs/architecture.md) and
 [docs/dev/MILESTONES.md](docs/dev/MILESTONES.md).
 
-### Try the M0 skeleton
+### Try it (from source)
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\bookish-qa --version
+.venv\Scripts\bookish-qa scan path\to\folder
+.venv\Scripts\bookish-qa scan path\to\folder --fail-on warning
 ```
+
+Exit codes: `0` pass · `1` findings at/above `--fail-on` (default `error`) · `2` usage error ·
+`3` unreadable input or internal error. Reports show scan-root-relative paths only.
 
 ### Documentation
 
 | Document | Purpose |
 |---|---|
+| [docs/rules.md](docs/rules.md) | Rules: implemented vs planned |
 | [docs/architecture.md](docs/architecture.md) | Design, rule catalogue, exit codes |
 | [docs/threat-model.md](docs/threat-model.md) | Archive limits, output-path safety, threats |
 | [docs/research/competitive-analysis.md](docs/research/competitive-analysis.md) | Existing tools, sourced |

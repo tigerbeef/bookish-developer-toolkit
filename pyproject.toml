@@ -79,7 +79,9 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S603"]
+"tests/**" = ["S101", "S603", "PTH"]
+# Low-level os.* calls are deliberate here: lstat/no-follow semantics matter for safety.
+"src/bookish_qa/sources/directory.py" = ["PTH"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -90,7 +92,15 @@ warn_unreachable = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # pytest's own tmp_path cleanup leaves a ScandirIterator unclosed on Windows
+    # (pytest 9.2 / CPython 3.11.0); unrelated to bookish_qa. Narrowly ignored (see KL-014).
+    "ignore:Exception ignored in.*ScandirIterator:pytest.PytestUnraisableExceptionWarning",
+    # pytest cannot delete its own old "*current" symlinks in the system temp dir on this
+    # Windows/Python 3.11.0 setup. Environment noise, not a test failure (see KL-014).
+    'ignore:\(rm_rf\) error removing:pytest.PytestWarning',
+]
 
 [tool.coverage.run]
 source = ["bookish_qa"]
