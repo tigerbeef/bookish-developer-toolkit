@@ -511,3 +511,15 @@ def test_non_regular_file_is_rejected(tmp_path: Path) -> None:
     os.mkfifo(fifo)
     with pytest.raises(InputError):
         scan_zip(fifo)
+
+
+def test_total_budget_cap_applies_inside_the_current_entry(tmp_path: Path) -> None:
+    """Budget 100 kB: an honest 300 kB second entry is cut at the remaining ~40 kB."""
+    lim = ZipLimits(max_entry_bytes=10**9, max_total_bytes=100_000, max_ratio=10**6)
+    members = [Member("a", noise(60_000), method=0), Member("b", noise(300_000), method=0)]
+    result = scan(tmp_path, build_zip(members), lim)
+    b = next(e for e in result.inventory.entries if e.path == "b")
+    assert b.archive is not None and b.archive.limit == "total-bytes"
+    streamed = sum(e.archive.actual_size or 0 for e in result.inventory.entries if e.archive)
+    assert streamed <= 100_000 + 65_536
+    assert "BQ102" in ids(result)
