@@ -48,7 +48,9 @@ def main() -> int:
     parser.add_argument("--dist", type=Path, help="reuse existing built distributions")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp_name:
-        tmp = Path(tmp_name)
+        # Resolve links: output safety refuses a parent reached through a symlink (KL-055), and
+        # macOS temporary directories live under the /var -> /private/var link.
+        tmp = Path(tmp_name).resolve()
         dist = args.dist or tmp / "dist"
         if args.dist is None:
             built = run([sys.executable, "-m", "build", "--outdir", str(dist), str(ROOT)])
