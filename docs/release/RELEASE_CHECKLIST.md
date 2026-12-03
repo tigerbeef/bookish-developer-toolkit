@@ -33,8 +33,11 @@ sha256sum dist/*          # record the checksums in the GitHub release text
 
 ## 3. Publish (all **(maintainer)**)
 
-- [ ] Configure PyPI trusted publishing for this repository (preferred) or use a project-scoped token.
-      Never put a token in the repository or in workflow logs.
+- [ ] Configure PyPI trusted publishing (preferred): create the GitHub environment `pypi` (required
+      reviewer: the maintainer) and a PyPI publisher for owner `tigerbeef`, repository
+      `bookish-developer-toolkit`, workflow `release.yml`, environment `pypi` (a *pending* publisher
+      creates the project on first publish). The workflow `.github/workflows/release.yml` builds, checks and
+      publishes when a `v*` tag is pushed. Never put a token in the repository or in workflow logs.
 - [ ] Create the tag `v0.1.0` on the CI-verified commit: `git tag -s v0.1.0` (signed if a key exists).
 - [ ] Upload with `twine upload dist/*` (or the trusted-publishing workflow). Upload once: PyPI never
       allows the same version to be re-uploaded.
