@@ -21,7 +21,7 @@ at either level are errors.
 
 The manifest is untrusted input. It is read through `safefs` (a regular file, never a link), limited
 to 16 MiB and 1,000,000 entries, decoded as strict UTF-8 (a BOM is invalid), and parsed with
-**duplicate keys, `NaN`/`Infinity` and over-deep nesting rejected**.
+**duplicate keys, `NaN`/`Infinity` and over-deep nesting (more than 8 levels, checked before parsing) rejected**.
 
 | Check | Result |
 |---|---|

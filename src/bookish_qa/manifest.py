@@ -44,11 +44,14 @@ MAX_PATH_CHARS = 4096
 MAX_COMPONENT_BYTES = 255
 MAX_SIZE = 2**63 - 1
 MAX_PROBLEMS = 50  # reported individually; the rest are summarised
+MAX_NESTING = 8  # the schema needs 3 (object > array > object); anything deeper is refused
 
 _TOP_KEYS = frozenset({"schema", "schema_version", "hash_algorithm", "files"})
 _ENTRY_KEYS = frozenset({"path", "size", "sha256"})
 _HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 _DRIVE = re.compile(r"[A-Za-z]:")
+_JSON_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
+_NOT_BRACKET = re.compile(r"[^\[\]{}]")
 
 
 class _InvalidError(Exception):
@@ -101,11 +104,28 @@ def path_problems(path: str) -> list[str]:
     return reasons
 
 
+def _check_nesting(text: str) -> None:
+    """Refuse over-deep nesting *before* parsing, so safety never depends on the interpreter.
+
+    Strings are removed first (brackets inside paths do not count); an unterminated string can only
+    make the count larger, never hide a bracket. Runs in time linear in the manifest size.
+    """
+    depth = 0
+    for char in _NOT_BRACKET.sub("", _JSON_STRING.sub('""', text)):
+        if char in "[{":
+            depth += 1
+            if depth > MAX_NESTING:
+                _fail(f"nested deeper than {MAX_NESTING} levels")
+        else:
+            depth -= 1
+
+
 def _parse_json(data: bytes) -> Any:
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         _fail("not valid UTF-8")
+    _check_nesting(text)
     try:
         return json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constants)
     except _InvalidError:

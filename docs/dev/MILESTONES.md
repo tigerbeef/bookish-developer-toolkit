@@ -42,7 +42,8 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] TOML config (strict schema, ceilings, pattern limits); manifest schema + BQ200–BQ206; `manifest generate`
 - [x] Output-safety rules O-01..O-08 implemented and tested (Windows locally; POSIX branch pending CI, KL-054)
 - [x] KL-049 and KL-050 resolved
-- [ ] CI for M4 (branch not pushed; awaiting authorization)
+- [x] CI for M4: run 47002773356 on 513bafd, 14/14 jobs green (3 OS x Python 3.11-3.14, lint/type-check, distribution build). Earlier runs 46961767815 (skip-policy regex) and 46963015714 (Python 3.14 deep-nesting test) failed and were fixed.
+- [x] Closing review: explicit manifest nesting limit (ADR-038), output-safety/hashing-budget/incompleteness re-review, privacy and secrets audit
 
 ## M5 — Reports and CLI
 - [ ] JSON schema + Markdown renderer; golden-file tests; full CLI

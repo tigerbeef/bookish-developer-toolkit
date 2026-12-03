@@ -98,10 +98,10 @@ def test_valid_manifest_loads_and_is_sorted() -> None:
         (doc().replace(b'"files": []', b'"files": [], "files": []'), "duplicate JSON key"),
         (b'{"schema": NaN}', "not allowed"),
         (b'{"schema": Infinity}', "not allowed"),
-        (b"{" * 100_000, "JSON"),
-        # Python 3.14 parses deep nesting without RecursionError, so only "rejected" is portable.
-        (b'{"a":' * 100_000 + b"1" + b"}" * 100_000, ""),
-        (b"[" * 100_000 + b"]" * 100_000, ""),
+        # Explicit nesting limit, enforced before parsing (portable across Python versions).
+        (b"{" * 100_000, "nested deeper"),
+        (b'{"a":' * 100_000 + b"1" + b"}" * 100_000, "nested deeper"),
+        (b"[" * 100_000 + b"]" * 100_000, "nested deeper"),
         (b'{"schema_version": ' + b"9" * 5000 + b"}", "JSON"),
     ],
 )
@@ -547,3 +547,34 @@ def test_manifest_that_is_a_directory_says_so(tmp_path: Path) -> None:
     make_tree(tmp_path / "p", {"a": b"x"})
     state = load_manifest(str(tmp_path / "p"))
     assert state.status == "missing" and "not a regular file" in state.reason
+
+
+def _manifest_with_depth(depth: int) -> bytes:
+    """A document whose 'files' value is nested ``depth`` arrays deep (otherwise schema-valid)."""
+    return (
+        b'{"schema": "bookish-qa-manifest", "schema_version": 1, "hash_algorithm": "sha256", '
+        b'"files": ' + b"[" * depth + b"]" * depth + b"}"
+    )
+
+
+def test_nesting_limit_is_enforced_before_json_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The guard must not rely on the interpreter's recursion handling: json.loads is never reached."""
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise AssertionError("json.loads must not run on over-deep input")
+
+    monkeypatch.setattr("bookish_qa.manifest.json.loads", boom)
+    state = parse_manifest(_manifest_with_depth(manifest.MAX_NESTING))  # top object + 8 arrays = 9
+    assert state.status == "invalid"
+    assert "nested deeper" in state.reason
+
+
+def test_nesting_limit_boundary_and_strings_do_not_count() -> None:
+    # Depth exactly at the limit is passed on to the parser (then rejected by the schema, not by depth).
+    at_limit = parse_manifest(_manifest_with_depth(manifest.MAX_NESTING - 1))
+    assert "nested deeper" not in at_limit.reason
+    # Brackets, braces and escaped quotes inside strings never count towards the depth.
+    tricky = b'{"schema": "[[[[[[[[[[[[{{{{{{{{{{\\" [[[[[[[[[[", "x": 1}'
+    assert "nested deeper" not in parse_manifest(tricky).reason
+    # A realistic, large, valid manifest is unaffected.
+    assert parse_manifest(doc()).status == "loaded"

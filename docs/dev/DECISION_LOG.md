@@ -170,3 +170,8 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 ## ADR-037 - Generation refuses rather than emits a partial manifest
 - **Decision:** `manifest generate` fails (exit 3, nothing written) on any link/special file, entry error, unhashed file, unsafe or duplicate path, or damaged/limit-hit archive.
 - **Why:** a manifest that silently omits content would certify an incomplete product.
+
+## ADR-038 - Explicit manifest nesting limit, enforced before parsing
+- **Decision:** a manifest nested deeper than 8 levels (the schema needs 3) is rejected as BQ201 by a linear pre-scan that ignores bracket characters inside JSON strings, before `json.loads` runs. The `RecursionError` handler remains as defence in depth.
+- **Why:** CI showed Python 3.14's `json` parses 100,000-level nesting without `RecursionError`, so safety had depended on interpreter behaviour. The limit is now ours and identical on every supported version.
+- **Cost:** about 1 s per 11.6 MB (KL-061). Tests: the guard fires before `json.loads` (monkeypatched to fail), exact boundary, bracket characters inside strings do not count.
