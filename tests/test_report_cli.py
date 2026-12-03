@@ -12,7 +12,7 @@ from bookish_qa import __version__
 from bookish_qa.cli import EXIT_FINDINGS, EXIT_INPUT, EXIT_OK, EXIT_USAGE, main
 from bookish_qa.reporting.schema import report_schema_text
 
-from .conftest import make_tree
+from .conftest import make_symlink, make_tree
 from .schema_check import validate
 from .zipbuilder import Member, build_zip
 
@@ -346,3 +346,36 @@ def test_scan_with_output_leaves_the_product_untouched(
     before = {p.name: p.read_bytes() for p in root.iterdir()}
     _run(capsys, "scan", root, "--format", "markdown", "--output", tmp_path / "out.md")
     assert {p.name: p.read_bytes() for p in root.iterdir()} == before
+
+
+@pytest.mark.parametrize("command", ["scan", "manifest"])
+def test_output_reached_through_a_symlinked_ancestor_is_refused_but_the_real_path_works(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    """Regression for the macOS CI failure (M6): a temporary directory reached through a link
+    (``/var`` -> ``/private/var``) is refused, by design, with nothing created; resolving the path
+    first (``Path.resolve()``) makes the identical command succeed. Symlink protection is unchanged."""
+    product = tmp_path / "product"
+    make_tree(product, {"a.txt": b"hello"})
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    make_symlink(link, real, directory=True)
+
+    def argv(out_dir: Path) -> list[str]:
+        out = str(out_dir / "out.json")
+        if command == "scan":
+            return ["scan", str(product), "--format", "json", "--output", out]
+        return ["manifest", "generate", str(product), "--output", out]
+
+    assert main(argv(link)) == EXIT_INPUT
+    assert "link" in capsys.readouterr().err
+    assert list(real.iterdir()) == []  # nothing was written through the link
+    assert main(argv(real.resolve())) == EXIT_OK
+    assert (real / "out.json").is_file()
+    capsys.readouterr()
+    # and the overwrite refusal is only meaningful now that the original exists
+    before = (real / "out.json").read_bytes()
+    assert main(argv(real.resolve())) == EXIT_INPUT
+    assert "already exists" in capsys.readouterr().err
+    assert (real / "out.json").read_bytes() == before

@@ -221,3 +221,8 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 ## ADR-049 - Version 0.1.0 is Alpha, and nothing is published without separate authorization (M6)
 - **Decision:** the source version is `0.1.0` and the trove classifier is `Development Status :: 3 - Alpha`. Tagging, a GitHub release, a PyPI upload and merging to `main` each require explicit maintainer authorization; none was done in M6.
 - **Why:** Alpha states honestly that interfaces such as the text report may still change; the JSON schema (`schema_version` 1) is the stable machine contract.
+
+## ADR-050 - The macOS CI failure is fixed in the harness; output safety is not relaxed (M6)
+- **Decision:** the failing `installed` jobs were fixed by resolving the check script's temporary directory, not by changing `safeout`. Output reached through a symlinked ancestor remains refused. Failing checks must print exit code, stdout and stderr, and a refusal check must first prove the original output exists. A CLI-level regression test pins the link-refusal and real-path-success behaviour.
+- **Why:** the refusal is the intended defence against redirected output (KL-055, ADR-024 area); making the product follow links to satisfy a test script would trade a security guarantee for convenience. The root cause was proved by an A/B run on the same runners (unresolved path failed, resolved path passed). The earlier "refusal" check had passed for the wrong reason, which is why preconditions are now asserted.
+- **Consequences:** KL-073 records the usability cost; the troubleshooting page already tells macOS users to use real paths.

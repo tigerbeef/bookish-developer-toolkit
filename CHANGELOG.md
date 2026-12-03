@@ -43,7 +43,7 @@ in the source; no tag, GitHub release or PyPI upload exists until the maintainer
   specification, report schema, CI guide, troubleshooting, threat model, known limitations,
   architecture and decision log; synthetic example bundles, an example configuration and an example
   GitHub Actions workflow in `examples/`.
-- **Quality evidence**: 854 automated tests (unit, integration, golden-file, property-based,
+- **Quality evidence**: 856 automated tests (unit, integration, golden-file, property-based,
   regression, security, fuzz), 93.9 % line-and-branch coverage, a re-runnable mutation check of 43
   security controls, an input-mutation fuzz campaign, end-to-end benchmarks, and a clean-install
   release check (`benchmarks/`). See `docs/dev/qa-evidence/M6.md`.

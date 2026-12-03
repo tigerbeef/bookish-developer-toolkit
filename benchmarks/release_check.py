@@ -38,6 +38,15 @@ def run(argv: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
     return subprocess.run(argv, capture_output=True, text=True, check=False, **kw)  # type: ignore[call-overload]
 
 
+def describe(proc: subprocess.CompletedProcess[str]) -> str:
+    """Exit code, stdout and stderr of a command, shortened, for failure diagnostics."""
+
+    def tail(text: str) -> str:
+        return " ".join(text.strip().split())[-400:]
+
+    return f"exit {proc.returncode}; stdout: {tail(proc.stdout)!r}; stderr: {tail(proc.stderr)!r}"
+
+
 def check(name: str, ok: bool, detail: str = "") -> None:
     RESULTS.append((name, ok, detail))
     print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  [{detail}]" if detail else ""))
@@ -124,18 +133,44 @@ def main() -> int:
         report = tmp / "report.json"
         out = run([str(cli), "scan", str(bundle), "--format", "json", "--output", str(report)])
         data = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
+        written = out.returncode == 0 and data.get("schema") == "bookish-qa-report"
         check(
             "JSON report written and well-formed",
-            out.returncode == 0 and data.get("schema") == "bookish-qa-report",
+            written,
+            "" if written else f"{describe(out)}; output exists: {report.exists()}; tmp: {tmp}",
         )
-        again = run([str(cli), "scan", str(bundle), "--format", "json", "--output", str(report)])
-        check("second --output to the same path refused (exit 3)", again.returncode == 3)
+        if written:  # a refusal is only meaningful once the original output provably exists
+            original = report.read_bytes()
+            again = run(
+                [str(cli), "scan", str(bundle), "--format", "json", "--output", str(report)]
+            )
+            refused = (
+                again.returncode == 3
+                and "already exists" in again.stderr
+                and report.read_bytes() == original
+            )
+            check(
+                "second --output to the same path refused (exit 3, original untouched)",
+                refused,
+                "" if refused else describe(again),
+            )
+        else:
+            check(
+                "second --output to the same path refused (exit 3, original untouched)",
+                False,
+                "not run: the first output was not written",
+            )
         manifest = tmp / "manifest.json"
         gen = run([str(cli), "manifest", "generate", str(bundle), "--output", str(manifest)])
         ver = run(
             [str(cli), "scan", str(bundle), "--manifest", str(manifest), "--require-complete"]
         )
-        check("manifest generate then verify", gen.returncode == 0 and ver.returncode == 0)
+        ok = gen.returncode == 0 and ver.returncode == 0
+        check(
+            "manifest generate then verify",
+            ok,
+            "" if ok else f"generate: {describe(gen)} | verify: {describe(ver)} | tmp: {tmp}",
+        )
 
         probe = (
             "import sys, bookish_qa.cli; "

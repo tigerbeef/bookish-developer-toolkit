@@ -10,6 +10,9 @@ explicit decision. None has been done.
       matrix (KL-070) and the build job's `release_check.py` step. Fix any CI-only failure first.
 - [ ] **(maintainer)** Merge to `main` (pull request recommended); wait for CI on `main`.
 - [ ] **(maintainer)** Enable GitHub private vulnerability reporting (KL-006) so `SECURITY.md` is true.
+- [ ] Confirm the CI run for the exact commit to be tagged shows **all 20 jobs green**, including the six
+      `installed` jobs (M6: run 47030058359 on 5b6705a passed 20/20; the final M6 commit's run is in the
+      completion report). Any script that writes `--output` must use resolved paths on macOS (KL-073).
 - [ ] Re-check the PyPI name: `https://pypi.org/pypi/bookish-qa/json` must return 404 (it did on
       2026-12-02; a 404 is not a reservation).
 - [ ] Confirm the version in `src/bookish_qa/__init__.py` is `0.1.0` and `CHANGELOG.md` has the date.
