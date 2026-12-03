@@ -1,7 +1,6 @@
 # Threat model and safety requirements
 
-Inputs (folders, ZIPs, manifests, config) are untrusted. Requirements below are normative for
-M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; section 2 (output) was design only until M4, which implements it (see section 2). Status after M2: **section 1 (archive limits) is implemented for ZIP scanning** (R-01 to R-09; the R-09 wall-clock budget is cooperative, see KL-032; content reads use `safefs`, see KL-015/KL-039) and tested with synthetic hostile fixtures.
+Inputs (folders, ZIPs, manifests, config) are untrusted. Requirements below are normative and each maps to tests (see `docs/dev/qa-evidence/`). Status after M1: **section 3 (input traversal) is implemented for directory scans** and tested; section 2 (output) was design only until M4, which implements it (see section 2). Status after M2: **section 1 (archive limits) is implemented for ZIP scanning** (R-01 to R-09; the R-09 wall-clock budget is cooperative, see KL-032; content reads use `safefs`, see KL-015/KL-039) and tested with synthetic hostile fixtures.
 
 ## 1. Archive resource limits
 
@@ -10,9 +9,9 @@ M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after 
 | R-01 | **Pre-flight before `zipfile` opens the archive.** Read the End-of-Central-Directory record (including ZIP64) ourselves and reject on declared entry count, central-directory size or comment length over limits. Python's `zipfile` loads the whole central directory into memory on open, so limits must be checked first. | entries 10,000 (ceiling 100,000); central directory 16 MiB |
 | R-02 | **Streamed decompression limits.** Declared sizes in headers can lie. Count bytes actually produced while streaming and abort the entry when exceeded. | per entry 1 GiB; per archive 2 GiB |
 | R-03 | **Compression-ratio limit**, applied on real streamed bytes after a minimum size threshold to avoid false positives on tiny files. | 100:1 per entry (threshold 1 MiB); aggregate ratio checked too |
-| R-04 | **Bounded memory.** Fixed-size chunked reads (64 KiB). Never call `read()` on a whole entry. Only STORED and DEFLATE are decompressed; BZIP2/LZMA/others are reported (BQ109) and not decompressed because of their memory behaviour. | peak memory independent of entry size |
+| R-04 | **Bounded memory.** Fixed-size chunked reads (64 KiB). Never call `read()` on a whole entry. Only STORED and DEFLATE are decompressed; BZIP2/LZMA/others are reported (BQ108, warning) and not decompressed because of their memory behaviour. | peak memory independent of entry size |
 | R-05 | **Metadata limits.** Entry-name length, extra-field length and archive comment length; reject NUL/control characters; decode names per the UTF-8 flag else CP437; report ambiguity. | name 1,024 bytes; extra 64 KiB |
-| R-06 | **Overlapping / quine-style entries.** Detect local-header ranges that overlap in the central directory (BQ110) so a small file cannot expand into a large virtual one. | always on |
+| R-06 | **Overlapping / quine-style entries.** Detect local-header ranges that overlap in the central directory (BQ108) so a small file cannot expand into a large virtual one. | always on |
 | R-07 | **Never extract.** No `extract*`, no writing archive contents anywhere. | always |
 | R-08 | **Unsafe paths.** Reject absolute paths, drive letters, `..` segments, backslash tricks and symlink entries (BQ100/BQ106). | always on |
 | R-09 | **Wall-clock budget** for a scan to bound CPU abuse. | 60 s default; `None` disables; cooperative |
@@ -53,12 +52,12 @@ path (descriptor-relative, `O_NOFOLLOW`) runs in CI only, and its tests are skip
 
 | ID | Threat | Mitigation |
 |---|---|---|
-| R-01 | Terminal injection through file names or messages (escape sequences, OSC titles, bidirectional overrides) | Text: every dynamic string passes `sanitize()`. JSON: pure ASCII, every control and non-ASCII character is a `\uXXXX` escape. Markdown: sanitized, then placed in a code span. Tested with hostile names in all formats. |
-| R-02 | Markdown/HTML/link injection into issues, PRs or wikis (fake headings, links, images, autolinks, raw HTML, table-cell breaks) | Untrusted text appears only inside code spans with a fence longer than any backtick run; tables contain only tool-produced numbers. Property test against an independent CommonMark code-span reader plus fixed hostile cases. |
-| R-03 | Disclosure of local paths, usernames, configuration or manifest locations, or file contents | Reports contain only scan-root-relative paths, the target base name and tool text; tests scan a temporary directory and assert that its absolute path, the manifest and configuration locations and file contents never appear in any format. Residual: a hostile file name can itself contain text such as a username (KL-063). |
-| R-04 | Report output overwriting or planting files | `scan --output` uses `safeout` (no overwrite, never inside the scanned directory or over the scanned archive, no symlinked parents, atomic publish). |
-| R-05 | Non-reproducible or ambiguous reports | Deterministic ordering, sorted keys, no timestamps; completeness and the gate result are explicit fields; tests check the JSON verdict against the process exit code. |
-| R-06 | A consumer trusting report strings | Documented: report strings are untrusted data ([reports.md](reports.md)). |
+| RP-01 | Terminal injection through file names or messages (escape sequences, OSC titles, bidirectional overrides) | Text: every dynamic string passes `sanitize()`. JSON: pure ASCII, every control and non-ASCII character is a `\uXXXX` escape. Markdown: sanitized, then placed in a code span. Tested with hostile names in all formats. |
+| RP-02 | Markdown/HTML/link injection into issues, PRs or wikis (fake headings, links, images, autolinks, raw HTML, table-cell breaks) | Untrusted text appears only inside code spans with a fence longer than any backtick run; tables contain only tool-produced numbers. Property test against an independent CommonMark code-span reader plus fixed hostile cases. |
+| RP-03 | Disclosure of local paths, usernames, configuration or manifest locations, or file contents | Reports contain only scan-root-relative paths, the target base name and tool text; tests scan a temporary directory and assert that its absolute path, the manifest and configuration locations and file contents never appear in any format. Residual: a hostile file name can itself contain text such as a username (KL-063). |
+| RP-04 | Report output overwriting or planting files | `scan --output` uses `safeout` (no overwrite, never inside the scanned directory or over the scanned archive, no symlinked parents, atomic publish). |
+| RP-05 | Non-reproducible or ambiguous reports | Deterministic ordering, sorted keys, no timestamps; completeness and the gate result are explicit fields; tests check the JSON verdict against the process exit code. |
+| RP-06 | A consumer trusting report strings | Documented: report strings are untrusted data ([reports.md](reports.md)). |
 
 ## 3. Input traversal safety
 

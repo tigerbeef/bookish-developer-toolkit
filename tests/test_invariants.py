@@ -110,11 +110,19 @@ def test_os_open_is_only_used_with_read_only_probe_flags() -> None:
         if re.search(r"\bos\.open\(", p.read_text(encoding="utf-8"))
     )
     assert uses == [
+        str(Path("src/bookish_qa/cli.py")),  # only the null device, asserted below
         str(Path("src/bookish_qa/safefs.py")),
         str(Path("src/bookish_qa/safeout.py")),
         str(Path("src/bookish_qa/sources/directory.py")),
         str(Path("src/bookish_qa/sources/zip_source.py")),
     ]
+
+
+def test_cli_os_open_is_only_the_null_device() -> None:
+    """The one ``os.open`` in cli.py silences stdout after a closed pipe (M6, D-1); nothing else."""
+    text = (SRC_ROOT / "cli.py").read_text(encoding="utf-8")
+    assert text.count("os.open(") == 1
+    assert "os.open(os.devnull, os.O_WRONLY)" in text
 
 
 def test_archive_sources_never_use_stdlib_archive_modules_or_extraction() -> None:

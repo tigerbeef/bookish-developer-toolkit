@@ -1,20 +1,56 @@
 # Rules
 
-Status legend: **Implemented** = registered in `bookish_qa.rules.RULES`, tested, runs on every
-scan. **Planned** = documented design only; no code exists.
+Bookish QA has **26 rules**, all implemented, registered in `bookish_qa.rules.RULES` and tested
+individually (`tests/test_rule_catalogue.py`, which also fails if this page and the code disagree).
+Rule IDs are stable and never reused. Three IDs from the original design catalogue (BQ109 to BQ111)
+were folded into BQ108 and BQ102 (ADR-018), so they do not exist.
 
 All rules are pure functions over the inventory; they never touch the filesystem. The only stage that
-reads file contents is the duplicate-hashing stage for BQ005 (directories: `hashing.py` through
-`safefs`; ZIPs: SHA-256 computed while the entry is streamed for CRC verification). Default severities are
-listed below and can be re-graded in a configuration file (M4). Rules marked *opt-in* do nothing unless
-the policy is given on the command line or in the configuration (`--require`, `--allow`,
-`--max-file-size`, `--manifest`).
+reads file contents is the duplicate-hashing stage for BQ005 and manifest verification (directories:
+`hashing.py` through `safefs`; ZIPs: SHA-256 computed while the entry is streamed for CRC
+verification). Default severities are listed below and can be re-graded in a configuration file.
+Rules marked *opt-in* do nothing unless the policy is given on the command line or in the
+configuration (`--require`, `--allow`, `--max-file-size`, `--manifest`).
 
-## Implemented (M1, directory scans)
+## Quick reference
+
+| ID | Default | Applies to | Opt-in | What it finds | Typical fix |
+|---|---|---|---|---|---|
+| BQ001 | warning | dir, zip | no | Empty file (0 bytes) | Add the content or remove the file |
+| BQ002 | info | dir, zip | no | Empty directory | Remove it or add its content |
+| BQ003 | error | dir, zip | `--require` | A required file is missing | Add the file or correct the pattern |
+| BQ004 | warning | dir, zip | no | Sensitive file name (error) or junk file (warning) | Remove it from the release |
+| BQ005 | warning | dir, zip | no | Files with identical SHA-256 content | Keep one copy |
+| BQ006 | warning | dir, zip | `--allow` | File matches none of the allowed patterns | Remove it or widen the patterns |
+| BQ007 | warning | dir, zip | `--max-file-size` | File larger than the limit | Shrink or split it |
+| BQ008 | warning | dir, zip | no | Name or path that breaks on Windows or macOS, or is not normalised | Rename the file |
+| BQ009 | warning | dir | no | Symbolic link, junction or special file (never followed) | Replace it with a real file |
+| BQ010 | error | dir | no | Entry could not be inspected (permissions, vanished, changed, too deep) | Fix access, or scan a stable copy |
+| BQ100 | error | zip | no | Unsafe entry path (absolute, `..`, drive, control characters; backslash alone is a warning) | Re-create the ZIP with relative `/` paths |
+| BQ101 | error | zip | no | Compression ratio above the limit (possible decompression bomb) | Inspect the archive's origin |
+| BQ102 | error | zip | no | Entry count, size, metadata or time limit exceeded | Raise the limit within its ceiling if legitimate |
+| BQ103 | warning | zip | no | Encrypted entry (content not verified) | Provide an unencrypted archive |
+| BQ104 | error | zip | no | CRC, size or compressed-data integrity failure | Re-create the ZIP |
+| BQ105 | error | zip | no | Duplicate entry names (exact: error; case/Unicode variants: warning) | Remove the duplicates |
+| BQ106 | error | zip | no | Symbolic link, device or other special entry | Replace it with a real file |
+| BQ107 | warning | zip | no | Nested archive (never opened) | Scan the inner archive separately |
+| BQ108 | error | zip | no | Invalid ZIP structure (unsupported method or feature: warning) | Re-create the ZIP |
+| BQ200 | error | dir, zip | `--manifest` | Manifest missing or unreadable | Fix the path or permissions |
+| BQ201 | error | dir, zip | `--manifest` | Manifest invalid (JSON, schema, types, hash, size) | Regenerate it |
+| BQ202 | error | dir, zip | `--manifest` | Declared file is not present | Restore the file or update the manifest |
+| BQ203 | warning | dir, zip | `--manifest` | File present but not declared | Declare it or remove it |
+| BQ204 | error | dir, zip | `--manifest` | SHA-256 differs (same size) | The file changed: investigate |
+| BQ205 | error | dir, zip | `--manifest` | Size differs (the file is not hashed) | The file changed: investigate |
+| BQ206 | error | dir, zip | `--manifest` | Unsafe, duplicate or self-referencing manifest path | Fix the manifest entry |
+
+Default gate: `--fail-on error` exits 1 for any error. `bookish-qa` also exits 1 for an incomplete
+inspection when `--require-complete` is given.
+
+## Files and directories (BQ001-BQ010)
 
 ### BQ001 — Empty file · warning
 A regular file of exactly 0 bytes.
-- Not reported for conventionally empty files: `.gitkeep`, `.keep`, `.nojekyll`, `__init__.py`.
+- Not reported for conventionally empty files: `.gitkeep`, `.keep`, `.nojekyll`, `__init__.py`, `py.typed` (the PEP 561 marker).
 - Not reported for entries that could not be inspected (those get BQ010).
 
 ### BQ002 — Empty directory · info
@@ -32,7 +68,7 @@ reported (for example `.git` once, not every file inside).
 - **warning (junk):** `.DS_Store`, `Thumbs.db`, `desktop.ini`, `__MACOSX`, `.git`, `.svn`, `.hg`,
   `__pycache__`, `*.pyc`, `*.pyo`, `*.swp`, `*.swo`, `*~`, `.idea`, `.vscode`.
 - These are heuristics. False positives are possible (for example a public `.pem` certificate);
-  user-configurable patterns arrive in M4.
+  the severity can be changed in the configuration file (`[rules.severity]`).
 
 ### BQ009 — Link or special file · warning
 - Symbolic links, Windows junctions and other name-surrogate reparse points. **Never followed**;
@@ -45,7 +81,7 @@ Per-entry failure, reported with a short, path-free reason. Examples: `permissio
 `changed during scan (size differs)`, `maximum directory depth exceeded; not inspected`.
 A scan with BQ010 findings is incomplete; the default gate (`--fail-on error`) therefore fails it.
 
-## Implemented (M2, ZIP archives)
+## ZIP archives (BQ100-BQ108)
 
 Archives are inspected **without extraction**; see [threat-model.md](threat-model.md) section 1.
 Directory-only rules (BQ009, BQ010) do not run on archives; BQ001, BQ002 and BQ004 do.
@@ -102,7 +138,7 @@ BQ109-BQ111 from the original catalogue are **folded into BQ108/BQ102 in M2** (u
 overlap, oversized metadata). A file that does not look like a ZIP at all is not a finding: it is
 an input error (exit code 3).
 
-## Implemented (M3, directories and ZIPs)
+## File policy, duplicates and portability (BQ003, BQ005-BQ008)
 
 ### BQ003 - Missing required file - error (opt-in: `--require GLOB`, repeatable)
 Each pattern must match at least one *file* (a directory does not satisfy it). Scan-level finding.
@@ -135,7 +171,7 @@ component over 255 bytes; relative path over 260 characters; names not NFC-norma
 directories only, two entries that differ only by case or normalisation (archives use BQ105).
 Not detected: homoglyphs / mixed-script confusables (needs Unicode script data; KL-026).
 
-## Implemented (M4, manifests; directories and ZIPs)
+## Manifests (BQ200-BQ206)
 
 Active only when a manifest is given (`--manifest FILE` or `[manifest] path`). Full schema and
 behaviour: [manifest.md](manifest.md).
@@ -153,7 +189,7 @@ behaviour: [manifest.md](manifest.md).
 Directory hashing for verification is selective: only declared files whose size matches are read,
 through `safefs`, inside the hashing budget; a file that cannot be hashed leaves the scan INCOMPLETE.
 
-## Configurable severities (M4)
+## Configurable severities
 
 `[rules.severity]` in the configuration file re-grades any rule (`error`, `warning`, `info`) or turns
 it `off`. Protected rules (BQ010, BQ100, BQ101, BQ102, BQ104, BQ105, BQ106, BQ108, BQ201, BQ206) cannot

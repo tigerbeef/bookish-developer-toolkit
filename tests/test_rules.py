@@ -27,7 +27,9 @@ def test_bq001_flags_zero_byte_files_only() -> None:
     assert found[0].severity is Severity.WARNING
 
 
-@pytest.mark.parametrize("name", [".gitkeep", ".keep", ".nojekyll", "pkg/__init__.py"])
+@pytest.mark.parametrize(
+    "name", [".gitkeep", ".keep", ".nojekyll", "pkg/__init__.py", "pkg/py.typed"]
+)
 def test_bq001_exempts_conventionally_empty_files(name: str) -> None:
     assert list(files.bq001_empty_file(inv(Entry(name, F, 0)))) == []
 

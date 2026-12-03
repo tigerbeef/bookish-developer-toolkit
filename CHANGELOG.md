@@ -2,66 +2,65 @@
 
 All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/) once v0.1.0 is released.
+[Semantic Versioning](https://semver.org/). The 0.x series may still change behaviour between minor
+versions; incompatible changes will be listed here.
 
 ## [Unreleased]
 
-### Added (M5)
-- `scan --format text|json|markdown` (default `text`, unchanged) and `scan --output FILE`.
-- JSON report, schema version 1 (`report-v1.schema.json`, also printed by `bookish-qa schema`):
-  deterministic (sorted keys, ASCII, no timestamps), closed schema, explicit `inspection.complete`,
-  exact summary counts, per-rule counts and the gate result including the exit code.
-- Markdown report: every untrusted string is an inert code span; tables hold only numbers.
-- `--output` reuses the M4 safe writer: never overwrites, never inside the scanned input, atomic.
-- `docs/reports.md`, `docs/cli.md`; command-line help now lists examples and exit codes.
+Nothing yet.
 
-### Changed (M5)
-- The pass/fail gate has a single definition shared by the CLI and every renderer.
-- The invariant test now allows `scan` to write only through the guarded `--output` branch.
-- Manifest nesting is limited explicitly (8 levels, checked before parsing) instead of relying on
-  Python's `RecursionError`, which Python 3.14's JSON parser no longer raises.
+## [0.1.0] - release candidate (not yet published)
 
-### Added (M4)
-- `--config FILE`: strict, closed-schema TOML configuration (explicit only, never discovered), with
-  hard ceilings on every limit, bounded glob patterns, and severity re-grading (`[rules.severity]`).
-  Safety rules cannot be turned off; disabled rules are listed in the report.
-- Manifest verification (`--manifest FILE`) for directories and ZIPs, rules BQ200-BQ206, and strict
-  manifest parsing (duplicate keys, NaN, unknown keys, bad hashes/sizes/paths rejected).
-- `bookish-qa manifest generate SOURCE --output FILE`: deterministic output; exclusive, atomic,
-  never overwrites, refuses output inside the source or through links; leaves no partial file.
-- Documentation: `docs/configuration.md`, `docs/manifest.md`; updated threat model.
-
-### Changed (M4)
-- The hashing budget is now a true bound (reads are limited to the listed size).
-- Incomplete-inspection wording covers manifest verification.
-- Exit codes are unchanged; code 2 also covers invalid configuration and code 3 refused output.
-
-### Added (M2)
-- `bookish-qa scan bundle.zip`: read-only ZIP inspection with a dedicated bounded parser. Archives
-  are never extracted or executed; limits apply to bytes actually streamed.
-- Rules BQ100-BQ108 (unsafe paths, compression ratio, limits, encryption, integrity, duplicates,
-  special entries, nested archives, invalid structure).
-- Synthetic hostile-archive test fixtures, property-based fuzz tests, resource-limit tests,
-  `benchmarks/bench_zip.py`.
-
-### Changed (M1 follow-up)
-- Files that look like placeholders (cloud/offline/recall attributes) are never opened.
-- CI actions pinned to full commit SHAs; CI runs on pushes to `m*/**` branches.
-
-### Added (M1)
-- `bookish-qa scan PATH [--fail-on]`: read-only directory scanner; child links, junctions and
-  reparse points are reported and never followed.
-- Rules BQ001, BQ002, BQ004, BQ009, BQ010; deterministic, terminal-injection-safe text report
-  with scan-root-relative paths only.
-- Exit codes 0/1/2/3 and a last-resort internal-error guard.
-- Tests: read-only guard, content-aware snapshots, hostile-input, junction/symlink, privacy.
+First release: Phase 1, the core engine. Developed in milestones M0 to M6; every milestone passed CI on
+Linux, macOS and Windows (Python 3.11 to 3.14) before the next began. The version number is `0.1.0`
+in the source; no tag, GitHub release or PyPI upload exists until the maintainer publishes them.
 
 ### Added
-- M0 scaffold: `src/` package layout, `bookish-qa --version`, strict lint/type/test tooling,
-  GitHub Actions CI (build only; no publishing), and project registers under `docs/dev/`.
-- Design docs: architecture, threat model, sourced competitive analysis.
-- Repository tripwire tests: no network imports, no credential-like files or strings.
+- **Scanning** (`bookish-qa scan PATH`): read-only inspection of a directory or a ZIP archive.
+  Directories: child links, junctions and reparse points are reported and never followed. ZIPs: a
+  purpose-built, bounded parser; archives are never extracted, and limits apply to bytes actually
+  streamed (entry count, central-directory size, per-entry and total size, compression ratio, time).
+- **26 rules** with stable IDs and default severities: BQ001-BQ010 (files and directories), BQ100-BQ108
+  (ZIP archives), BQ200-BQ206 (manifests). See `docs/rules.md`.
+- **Duplicate detection** by SHA-256 (BQ005), with per-file and total hashing budgets; files that change
+  while being read are never reported as hashed.
+- **Policy rules** (opt-in): `--require` (BQ003), `--allow` (BQ006), `--max-file-size` (BQ007).
+- **Configuration** (`--config FILE`): strict, closed-schema TOML; explicit only (never discovered);
+  hard ceilings on every limit; severity re-grading and switching rules off (protected rules cannot be
+  switched off; disabled rules are listed in every report).
+- **Manifests**: `manifest generate SOURCE --output FILE` (deterministic) and `scan --manifest FILE`
+  (BQ200-BQ206) for directories and ZIPs.
+- **Reports**: `--format text|json|markdown` and `--output FILE`. JSON has a versioned, closed schema
+  (`bookish-qa schema` prints it), deterministic ordering and ASCII-only output. Markdown puts every
+  untrusted string in an inert code span. Reports contain scan-root-relative paths only.
+- **Complete versus incomplete inspection** is explicit in every format; `--require-complete` turns an
+  incomplete inspection into exit code 1.
+- **Safe output**: `--output` and `manifest generate --output` never overwrite, never write inside the
+  scanned input, refuse linked parent directories, publish atomically and leave no partial file.
+- **Exit codes**: 0 pass; 1 findings at or above `--fail-on` (or incomplete with `--require-complete`);
+  2 usage or configuration error; 3 unreadable input, refused output or internal error; 130 Ctrl-C.
+- **Documentation**: quickstart, installation, CLI reference, rule catalogue, configuration, manifest
+  specification, report schema, CI guide, troubleshooting, threat model, known limitations,
+  architecture and decision log; synthetic example bundles, an example configuration and an example
+  GitHub Actions workflow in `examples/`.
+- **Quality evidence**: 854 automated tests (unit, integration, golden-file, property-based,
+  regression, security, fuzz), 93.9 % line-and-branch coverage, a re-runnable mutation check of 43
+  security controls, an input-mutation fuzz campaign, end-to-end benchmarks, and a clean-install
+  release check (`benchmarks/`). See `docs/dev/qa-evidence/M6.md`.
 
-- Unreleased (M2 hardening): completeness reporting and `--require-complete`, archive time budget, stricter ZIP feature/CRC handling, `safefs` contained reads, differential and mutation tests.
+### Fixed (found by the M6 audit)
+- Closing the output pipe early (`bookish-qa scan x | head`) no longer reports "internal error
+  (BrokenPipeError); please report it"; it exits 3 with a one-line message and no traceback.
+- Ctrl-C no longer prints a traceback; it exits 130 with `bookish-qa: interrupted`.
+- BQ001 no longer flags `py.typed` (the PEP 561 marker, empty by design). Found by scanning the
+  project's own wheel with Bookish QA.
+- Documentation drift: stale "planned" status, rule IDs BQ109-BQ111 that do not exist, and a reused
+  requirement ID in the threat model were corrected; tests now fail if the rule catalogue or any
+  documented command disagrees with the code.
 
-- Unreleased (M3): BQ003 missing required file, BQ005 SHA-256 duplicates, BQ006 unexpected file, BQ007 file size, BQ008 portability; `--require`, `--allow`, `--max-file-size`.
+### Security
+- Report injection: terminal escape sequences, bidirectional overrides, newlines and Markdown or HTML
+  in file names cannot affect text, JSON or Markdown reports.
+- Manifest nesting is limited explicitly (8 levels) before parsing, independent of the Python version.
+- Supply chain: the build and CI workflows pin every action to a full commit SHA, request only
+  `contents: read`, and never publish. There are no runtime dependencies.

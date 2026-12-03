@@ -22,7 +22,7 @@ never extracted.
 | `--allow GLOB` | BQ006: every file must match one of these globs (repeatable) |
 | `--max-file-size SIZE` | BQ007: flag larger files (bytes; suffix K, M or G) |
 | `--format {text,json,markdown}` | Report format (default `text`; [reports.md](reports.md)) |
-| `--output FILE` | Write the report to this new file instead of standard output; never overwrites |
+| `--output FILE` | Write the report to this new file instead of standard output; never overwrites. `-` is **not** standard output: it names a file called `-` (omit `--output` and redirect instead) |
 
 ## `manifest generate SOURCE --output FILE`
 
@@ -41,7 +41,8 @@ Print the JSON Schema of the JSON report (version 1) to standard output.
 | 0 | No finding at or above `--fail-on` (and, with `--require-complete`, the inspection was complete) |
 | 1 | Findings at or above `--fail-on`, or an incomplete inspection with `--require-complete` |
 | 2 | Usage error or invalid configuration |
-| 3 | Unreadable input, refused output path, or internal error |
+| 3 | Unreadable input, refused output path, closed output pipe, or internal error |
+| 130 | Interrupted with Ctrl-C (prints `bookish-qa: interrupted`, no traceback) |
 
 The exit code does not depend on `--format` or `--output`. An incomplete inspection that passes the
 gate is still labelled incomplete in every format.

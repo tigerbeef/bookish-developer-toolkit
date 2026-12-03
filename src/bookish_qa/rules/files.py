@@ -16,7 +16,7 @@ from bookish_qa.globs import glob_match
 from bookish_qa.models import EntryKind, Finding, Inventory, Severity
 
 # Files that are legitimately empty by convention.
-_INTENTIONALLY_EMPTY = frozenset({".gitkeep", ".keep", ".nojekyll", "__init__.py"})
+_INTENTIONALLY_EMPTY = frozenset({".gitkeep", ".keep", ".nojekyll", "__init__.py", "py.typed"})
 
 _SENSITIVE_PATTERNS = (
     ".env", ".env.*", "*.pem", "*.p12", "*.pfx", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",

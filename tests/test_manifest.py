@@ -578,3 +578,13 @@ def test_nesting_limit_boundary_and_strings_do_not_count() -> None:
     assert "nested deeper" not in parse_manifest(tricky).reason
     # A realistic, large, valid manifest is unaffected.
     assert parse_manifest(doc()).status == "loaded"
+
+
+def test_nesting_limit_is_eight_levels_with_literal_boundary_documents() -> None:
+    """Literal depths (not derived from the constant) so weakening the limit is detected."""
+    assert manifest.MAX_NESTING == 8
+    head = b'{"schema": "bookish-qa-manifest", "schema_version": 1, "hash_algorithm": "sha256", "files": '
+    over = parse_manifest(head + b"[" * 8 + b"]" * 8 + b"}")  # object + 8 arrays = depth 9
+    assert over.status == "invalid" and "nested deeper" in over.reason
+    ok = parse_manifest(head + b"[" * 7 + b"]" * 7 + b"}")  # depth 8: allowed by the guard
+    assert "nested deeper" not in ok.reason

@@ -10,6 +10,7 @@ nothing is sent over the network.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import traceback
@@ -35,6 +36,7 @@ EXIT_OK = 0
 EXIT_FINDINGS = 1  # findings at or above the --fail-on severity
 EXIT_USAGE = 2  # bad arguments or invalid configuration
 EXIT_INPUT = 3  # unreadable input, refused output, limit exceeded, or internal error
+EXIT_INTERRUPTED = 130  # Ctrl-C (the conventional 128 + SIGINT); outside the 0-3 contract
 
 
 def _glob(text: str) -> str:
@@ -186,6 +188,12 @@ def _harden_streams() -> None:
             reconfigure(errors="backslashreplace")
 
 
+def _silence_stdout() -> None:
+    """After a closed pipe, point stdout at the null device so the final flush stays quiet."""
+    with contextlib.suppress(OSError, ValueError, AttributeError):
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+
+
 def _error(message: str) -> None:
     sys.stderr.write(f"bookish-qa: error: {sanitize(message)}\n")
 
@@ -271,6 +279,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as exc:
         _error(f"invalid configuration: {exc}")
         return EXIT_USAGE
+    except BrokenPipeError:
+        # The reader (for example ``| head``) went away: not a bug, and nothing more can be said.
+        _silence_stdout()
+        sys.stderr.write("bookish-qa: error: output closed before the report was written\n")
+        return EXIT_INPUT
+    except KeyboardInterrupt:
+        sys.stderr.write("bookish-qa: interrupted\n")
+        return EXIT_INTERRUPTED
     except Exception as exc:  # last-resort guard so the exit-code contract holds
         if os.environ.get("BOOKISH_QA_DEBUG"):
             traceback.print_exc()

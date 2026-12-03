@@ -425,3 +425,14 @@ def test_placeholder_like_files_are_never_opened(
     child = SimpleNamespace(stat=lambda **_k: st, path="x")
     entry, descend = d.DirSource._classify(child, "x")  # type: ignore[arg-type]
     assert (entry.kind, entry.size, entry.error, descend) == (EntryKind.FILE, 7, None, False)
+
+
+def test_posix_symlink_mode_is_classified_as_a_link_without_windows_attributes() -> None:
+    """``S_ISLNK`` must classify a link on its own (Windows links also carry reparse attributes,
+    which would otherwise mask its removal when the suite runs on Windows)."""
+    from bookish_qa.sources.directory import _is_link
+
+    link = SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_file_attributes=0)
+    regular = SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_file_attributes=0)
+    assert _is_link(link)  # type: ignore[arg-type]
+    assert not _is_link(regular)  # type: ignore[arg-type]

@@ -12,7 +12,7 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] CI workflow (3 OS × Python 3.11–3.14, build + twine check; no publish)
 - [x] Threat model with archive limits and output-safety requirements
 - [x] Registers: development, decision log, known limitations, QA evidence
-- [ ] CI verified on GitHub (blocked: requires push, not authorized)
+- [x] CI verified on GitHub (first run: M1 push; every milestone since)
 
 ## M1 — Models, DirSource, inventory, text report (approved; CI green on Windows/macOS/Linux, Python 3.11-3.14)
 - [x] `Entry`/`Inventory`/`Finding`/`ScanResult` models; `DirSource` never follows child links
@@ -26,9 +26,21 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] Linux/macOS/Windows x Python 3.11-3.14 CI matrix green (run 46809455788, commit 828c50f)
 - [ ] Known gap: POSIX fd-based traversal to close the parent-swap TOCTOU race (see KL-015)
 
-## M2 — ZipSource and archive safety
-- [ ] EOCD pre-flight (R-01), streamed limits (R-02..R-04), metadata limits (R-05), overlap (R-06)
-- [ ] Rules BQ100–BQ111; synthetic hostile-archive generators (no committed archives)
+## M2 — ZipSource and archive rules BQ100-BQ108 (complete; CI green)
+- [x] `ZipSource` with own bounded central-directory parser (no `zipfile`)
+- [x] EOCD pre-flight (entry count, central-directory size, comment), ZIP64, split-archive rejection
+- [x] Streamed limits: per-entry, total, ratio; 64 KiB chunks; memory-bound test
+- [x] STORED/DEFLATE only; other methods reported
+- [x] Local/central header agreement, offsets, overlapping-entry detection
+- [x] Rules BQ100-BQ108; nested archives never opened; links/special entries never read
+- [x] Synthetic fixtures generated at test time; fuzz/property tests; resource-limit tests
+- [x] `scan` dispatches directory vs ZIP; exit codes unchanged
+- [x] CI on M2 (see qa-evidence/M2-hardening.md)
+- [x] R-09 wall-clock budget (implemented in hardening)
+
+### M2 hardening checkpoint
+- [x] Completeness model, differential tests, safefs (KL-015 partial), time budget, process-memory and ratio review, mutation check
+- [x] M3 followed after explicit approval
 
 ## M3 — File rules, duplicates, portability
 - [x] BQ005 (size prefilter + streamed SHA-256 via `safefs`; ZIP hashes from the verified stream)
@@ -52,21 +64,14 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] Committed locally on `m5/reporting-cli`, cut from the CI-verified M4 commit 5e7d0b3
 - [x] CI for M5 (run 47017073565 on ed5d411: 14/14 jobs passed; 3 OS x Python 3.11-3.14, lint/type-check, build)
 
-## M6 — Hardening and docs
-- [ ] README/user docs, self-scan in CI, cross-platform evidence, v0.1.0 candidate (not released)
-
-## M2 — ZipSource and archive rules BQ100-BQ108 (complete locally; not pushed; awaiting approval)
-- [x] `ZipSource` with own bounded central-directory parser (no `zipfile`)
-- [x] EOCD pre-flight (entry count, central-directory size, comment), ZIP64, split-archive rejection
-- [x] Streamed limits: per-entry, total, ratio; 64 KiB chunks; memory-bound test
-- [x] STORED/DEFLATE only; other methods reported
-- [x] Local/central header agreement, offsets, overlapping-entry detection
-- [x] Rules BQ100-BQ108; nested archives never opened; links/special entries never read
-- [x] Synthetic fixtures generated at test time; fuzz/property tests; resource-limit tests
-- [x] `scan` dispatches directory vs ZIP; exit codes unchanged
-- [x] CI on M2 (see qa-evidence/M2-hardening.md)
-- [x] R-09 wall-clock budget (implemented in hardening)
-
-### M2 hardening checkpoint
-- [x] Completeness model, differential tests, safefs (KL-015 partial), time budget, process-memory and ratio review, mutation check
-- [ ] M3 not started; awaiting explicit approval
+## M6 — Final audit, documentation and v0.1.0 release preparation (complete locally; not pushed)
+- [x] Branch `m6/release-readiness` cut from the CI-verified commit 1c9806f (runs 47017073565 and 47017423751)
+- [x] Audit of M0-M5: all 26 rules exercised individually (`tests/test_rule_catalogue.py`), original acceptance criteria verified, findings classified (qa-evidence/M6.md)
+- [x] Defects fixed with regression tests: closed pipe (D-1), Ctrl-C (D-2), `py.typed` false positive (D-3), documentation drift (D-4..D-6)
+- [x] Security and privacy audit repeated: filesystem containment, links/junctions, ZIP parser, TOML/JSON inputs, output safety, injection, supply chain, full-history secrets/privacy scan
+- [x] 851+ tests, coverage 93.9 %, 43-mutant security check, 9,000-input fuzz campaign, benchmarks
+- [x] Wheel and sdist built, `twine check --strict`, clean-environment install, installed CLI exercised, release artefacts scanned by Bookish QA
+- [x] README, quickstart, installation, CLI, configuration, manifest, reports, rules, CI, troubleshooting, SECURITY, CONTRIBUTING, CHANGELOG, threat model, known limitations; synthetic examples; GitHub Actions example
+- [x] Version `0.1.0`; PyPI name re-checked (unclaimed, 2026-12-02); release notes, proposed GitHub release text, release checklist with rollback and maintenance, adoption strategy, Phase 2 roadmap (docs/release/)
+- [ ] CI for M6 (not pushed; awaiting authorization; KL-070)
+- [ ] Merge to `main`, tag, GitHub Release, PyPI upload: **not done; each needs explicit authorization**

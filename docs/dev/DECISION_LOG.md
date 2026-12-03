@@ -191,3 +191,33 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 ## ADR-042 - `scan --output` reuses `safeout`; format and output are CLI-only
 - **Decision:** `scan --output FILE` writes the rendered report with `safeout.write_new_file(protected=[input])` (no overwrite, never inside the scanned directory or over the scanned archive). Stdout then carries a single confirmation line. `--format`/`--output` are not configurable in the TOML file. The M4 invariant is narrowed, not removed: only the CLI imports `safeout`, `scan` calls it exactly once and only under `if args.output:`.
 - **Why:** one writer, one set of rules, already verified on three platforms. A shared configuration file must not be able to choose where reports are written. Exit codes are identical with and without `--output`; a refused output path is exit 3.
+
+## ADR-043 - A closed pipe and Ctrl-C are handled, not reported as internal errors (M6, D-1, D-2)
+- **Decision:** `BrokenPipeError` during output exits 3 with `bookish-qa: error: output closed before the report was written` and points stdout at the null device so the interpreter's final flush is silent; `KeyboardInterrupt` exits 130 with `bookish-qa: interrupted`. Neither prints a traceback. 130 is outside the documented 0-3 contract and is documented as the conventional interrupt status.
+- **Why:** the M6 probe showed `scan | head` produced "internal error ... please report it", which sends users to file bug reports for ordinary shell use. Exit 3 keeps "the report was not delivered" distinct from a clean pass.
+- **Cost:** the one `os.open` in `cli.py` (`os.devnull`, write-only) is an allowed exception in the invariant test, which asserts that it is the only one and that it opens only the null device.
+
+## ADR-044 - BQ001 exempts `py.typed` (M6)
+- **Decision:** `py.typed` joins `.gitkeep`, `.keep`, `.nojekyll` and `__init__.py` as a conventionally empty file.
+- **Why:** scanning the project's own wheel produced a BQ001 warning for the PEP 561 marker, which is empty by definition. A tool that flags its own release artefact is a credibility defect.
+
+## ADR-045 - Documentation is tested against the code (M6)
+- **Decision:** `tests/test_rule_catalogue.py` requires every registered rule to fire through the real scanner and requires `docs/rules.md` (ID and default severity) and `docs/architecture.md` to match the registry. `tests/test_examples.py` parses every `bookish-qa` command in a fenced block of the README and `docs/` with the real argument parser, and exercises `examples/`.
+- **Why:** the M6 audit found stale "planned" statuses and rule IDs that never existed (BQ109-BQ111). Drift of that kind recurs unless a test fails.
+
+## ADR-046 - The release artefacts are installed in a clean environment and scanned by the tool itself (M6)
+- **Decision:** `benchmarks/release_check.py` builds the wheel and sdist, runs `twine check --strict`, installs only the wheel into a fresh virtual environment, runs the installed CLI, asserts no networking module is imported and no runtime dependency is declared, and scans the wheel (a ZIP) and the unpacked sdist (a directory) with `--require-complete --fail-on warning`. The CI `build` job runs it, and an `installed` job repeats it on Ubuntu, macOS and Windows with Python 3.11 and 3.14.
+- **Why:** unit tests run against the source tree and an editable install, not against what a user receives. Self-scanning found a real false positive (ADR-044).
+- **Limitation:** only the local Windows run existed when M6 was committed (KL-070). The sdist is scanned after extraction, because `.tar.gz` is not a supported input (KL-071).
+
+## ADR-047 - README links are absolute (M6)
+- **Decision:** links in `README.md` point to `https://github.com/tigerbeef/bookish-developer-toolkit/blob/main/...`.
+- **Why:** the README is the package's long description on PyPI, where relative links do not resolve. The links work once the branch is merged to `main`; until then they point at a branch that lacks the new files.
+
+## ADR-048 - The flawed example bundle is generated, not committed (M6)
+- **Decision:** `examples/clean-bundle/` is committed; the flawed bundle and flawed ZIP are produced by `examples/make_flawed_bundle.py` into a directory the user names, and the script never overwrites.
+- **Why:** committing a `.env`, a `Thumbs.db` or a ZIP with a `../` entry would trip the repository's own secret tripwire and violate the rule against committed hostile archives (CONTRIBUTING). Generating them keeps the repository clean and the examples tested (`tests/test_examples.py`).
+
+## ADR-049 - Version 0.1.0 is Alpha, and nothing is published without separate authorization (M6)
+- **Decision:** the source version is `0.1.0` and the trove classifier is `Development Status :: 3 - Alpha`. Tagging, a GitHub release, a PyPI upload and merging to `main` each require explicit maintainer authorization; none was done in M6.
+- **Why:** Alpha states honestly that interfaces such as the text report may still change; the JSON schema (`schema_version` 1) is the stable machine contract.

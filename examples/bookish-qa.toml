@@ -1,0 +1,16 @@
+# Example Bookish QA configuration (schema version 1).
+# Use it with:  bookish-qa scan PATH --config examples/bookish-qa.toml
+schema_version = 1
+
+[scan]
+fail_on = "warning"          # exit 1 on any warning or error
+require_complete = true      # exit 1 if anything could not be verified
+
+[files]
+required = ["README.md", "LICENSE*"]   # BQ003: these must exist
+allowed = ["*.md", "*.txt", "*.csv", "docs/**", "templates/**"]   # BQ006: nothing else may ship
+max_file_size = "5M"                   # BQ007: flag anything larger
+
+[rules.severity]
+BQ002 = "off"                # do not report empty directories
+BQ008 = "error"              # treat portability problems as errors

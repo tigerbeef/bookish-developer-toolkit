@@ -1,9 +1,9 @@
-# Architecture (Phase 1 design)
+# Architecture
 
-Status legend (M2 adds read-only ZIP inspection, rules BQ100-BQ108): **Implemented (M1)** — directory scanning, models, rules BQ001/BQ002/BQ004/BQ009/BQ010,
-text report, `scan` command, exit codes. **Planned** — everything else on this page (ZIP sources,
-config, other rules, JSON/Markdown reports, manifests, output files). See
-[rules.md](rules.md) for the per-rule status.
+Status: **Phase 1 is implemented** (version 0.1.0): directory and ZIP scanning, 26 rules, strict
+configuration, manifests, and text, JSON and Markdown reports. Sections below were written milestone by
+milestone and describe what exists. See [rules.md](rules.md) for the rules, [cli.md](cli.md) for the
+command line and [threat-model.md](threat-model.md) for the safety requirements.
 
 ## Pipeline
 
@@ -57,12 +57,12 @@ Details: [reports.md](reports.md), [cli.md](cli.md).
 | 2 | Usage error or invalid configuration |
 | 3 | Unreadable input, refused unsafe output path, generation refused, or internal error |
 
-## Rule catalogue (planned)
+## Rule catalogue
 
 | Group | IDs |
 |---|---|
-| Files (BQ001-BQ010 implemented; BQ003/BQ006/BQ007 are opt-in) | BQ001 empty file · BQ002 empty dir · BQ003 missing required · BQ004 forbidden junk · BQ005 SHA-256 duplicates · BQ006 unexpected file · BQ007 size limits · BQ008 portability · BQ009 symlink/reparse point/special file · BQ010 entry could not be inspected |
-| Archive | BQ100 unsafe path · BQ101 ratio · BQ102 count/size limits · BQ103 encrypted · BQ104 corrupt CRC · BQ105 duplicate names · BQ106 special entry · BQ107 nested archive · BQ108 invalid ZIP · BQ109 unsupported compression · BQ110 overlapping entries · BQ111 oversized metadata |
+| Files (BQ003/BQ006/BQ007 are opt-in) | BQ001 empty file · BQ002 empty dir · BQ003 missing required · BQ004 forbidden junk · BQ005 SHA-256 duplicates · BQ006 unexpected file · BQ007 size limits · BQ008 portability · BQ009 symlink/reparse point/special file · BQ010 entry could not be inspected |
+| Archive | BQ100 unsafe path · BQ101 ratio · BQ102 count/size limits · BQ103 encrypted · BQ104 corrupt CRC · BQ105 duplicate names · BQ106 special entry · BQ107 nested archive · BQ108 invalid ZIP (including unsupported compression, overlapping entries and oversized metadata; the design IDs BQ109-BQ111 were folded into BQ108/BQ102, ADR-018) |
 | Manifest | BQ200 missing · BQ201 invalid · BQ202 declared file missing · BQ203 undeclared · BQ204 hash mismatch · BQ205 size mismatch · BQ206 unsafe/duplicate/self-referencing path |
 
 Every rule has a stable ID and configurable severity (`error`, `warning`, `info`).

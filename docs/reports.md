@@ -69,7 +69,7 @@ A clean scan:
   "schema_version": 1,
   "summary": { "by_rule": {}, "errors": 0, "info": 0, "total": 0, "warnings": 0 },
   "target": { "kind": "directory", "name": "product" },
-  "tool": { "name": "bookish-qa", "version": "0.1.0.dev0" }
+  "tool": { "name": "bookish-qa", "version": "0.1.0" }
 }
 ```
 
@@ -83,7 +83,7 @@ the exact, byte-for-byte expected outputs.)
 
 - **Result:** FAIL (fail-on `warning`, require-complete)
 - **Target:** `product` (directory)
-- **Tool:** bookish-qa 0.1.0.dev0, report schema bookish-qa-report v1
+- **Tool:** bookish-qa 0.1.0, report schema bookish-qa-report v1
 - **Inspection:** **INCOMPLETE** - not everything could be verified
   - `2 files could not be hashed, so hash-based checks are partial`
 

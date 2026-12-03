@@ -338,3 +338,17 @@ def test_temporary_name_collision_is_refused_and_the_other_file_is_untouched(
         write_new_file(str(tmp_path / "m.json"), b"x")
     assert victim.read_bytes() == b"precious" * 10
     assert not (tmp_path / "m.json").exists()
+
+
+def test_existing_path_is_refused_before_any_temporary_file_is_created(tmp_path: Path) -> None:
+    """The early existence check is a distinct layer: the write hook (run after the temporary file
+    exists) must never be reached for an existing destination."""
+    target = tmp_path / "out.json"
+    target.write_bytes(b"precious")
+
+    def must_not_run() -> None:
+        raise AssertionError("a temporary file was created for an existing destination")
+
+    with pytest.raises(OutputError, match="already exists"):
+        write_new_file(str(target), b"new", _hook=must_not_run)
+    assert listing(tmp_path) == ["out.json"]
