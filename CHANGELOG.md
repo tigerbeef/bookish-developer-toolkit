@@ -6,6 +6,21 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added (M5)
+- `scan --format text|json|markdown` (default `text`, unchanged) and `scan --output FILE`.
+- JSON report, schema version 1 (`report-v1.schema.json`, also printed by `bookish-qa schema`):
+  deterministic (sorted keys, ASCII, no timestamps), closed schema, explicit `inspection.complete`,
+  exact summary counts, per-rule counts and the gate result including the exit code.
+- Markdown report: every untrusted string is an inert code span; tables hold only numbers.
+- `--output` reuses the M4 safe writer: never overwrites, never inside the scanned input, atomic.
+- `docs/reports.md`, `docs/cli.md`; command-line help now lists examples and exit codes.
+
+### Changed (M5)
+- The pass/fail gate has a single definition shared by the CLI and every renderer.
+- The invariant test now allows `scan` to write only through the guarded `--output` branch.
+- Manifest nesting is limited explicitly (8 levels, checked before parsing) instead of relying on
+  Python's `RecursionError`, which Python 3.14's JSON parser no longer raises.
+
 ### Added (M4)
 - `--config FILE`: strict, closed-schema TOML configuration (explicit only, never discovered), with
   hard ceilings on every limit, bounded glob patterns, and severity re-grading (`[rules.severity]`).

@@ -147,7 +147,7 @@ def test_content_reads_only_through_contained_or_archive_access() -> None:
 
 
 def test_only_safeout_creates_files_and_only_the_cli_uses_it() -> None:
-    """The single writer is safeout.py, and only the CLI's `manifest generate` imports it."""
+    """The single writer is safeout.py, and only the CLI imports it (`manifest generate` and `scan --output`)."""
     importers = sorted(
         p.name
         for p in SRC_ROOT.rglob("*.py")
@@ -156,9 +156,11 @@ def test_only_safeout_creates_files_and_only_the_cli_uses_it() -> None:
         )
     )
     assert importers == ["cli.py"]
-    scan_start = (SRC_ROOT / "cli.py").read_text(encoding="utf-8").index("def _run_scan")
-    scan_end = (SRC_ROOT / "cli.py").read_text(encoding="utf-8").index("def _run_generate")
-    assert (
-        "write_new_file"
-        not in (SRC_ROOT / "cli.py").read_text(encoding="utf-8")[scan_start:scan_end]
-    )
+    cli = (SRC_ROOT / "cli.py").read_text(encoding="utf-8")
+    scan_body = cli[cli.index("def _run_scan") : cli.index("def _run_generate")]
+    # `scan` writes only when the user passes --output, and only through the one guarded call.
+    assert scan_body.count("write_new_file") == 1
+    assert scan_body.index("if args.output:") < scan_body.index("write_new_file")
+    gen_body = cli[cli.index("def _run_generate") : cli.index("def main")]
+    assert gen_body.count("write_new_file") == 1
+    assert cli.count("write_new_file(") == 2

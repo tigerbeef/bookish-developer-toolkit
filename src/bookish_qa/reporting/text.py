@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from bookish_qa import __version__
 from bookish_qa.models import EntryKind, ScanResult, Severity
+from bookish_qa.reporting.data import is_failure
 
 
 def sanitize(text: str) -> str:
@@ -68,7 +69,7 @@ def render_text(
         lines.append(f"         {sanitize(f.message)}")
         if f.hint:
             lines.append(f"         Hint: {sanitize(f.hint)}")
-    failed = result.should_fail(fail_on) or (require_complete and not result.complete)
+    failed = is_failure(result, fail_on, require_complete)
     verdict = "FAIL" if failed else "PASS"
     gate = f"fail-on: {fail_on.label}" if fail_on is not None else "fail-on: never"
     if require_complete:

@@ -33,6 +33,21 @@ Exit codes are unchanged and backward compatible; code 2 now also covers invalid
 code 3 also covers refused or failed manifest output. Details: [configuration.md](configuration.md),
 [manifest.md](manifest.md).
 
+## M5 additions: reports
+
+```
+ScanResult --> reporting.data.build_report (one dict: sorted findings, counts, completeness, verdict)
+                 |-- json_report.render_json   (sorted keys, ASCII, deterministic)
+                 |-- markdown.render_markdown  (untrusted strings only as inert code spans)
+ScanResult --> reporting.text.render_text      (unchanged terminal report)
+cli: --format selects the renderer; --output FILE -> safeout.write_new_file (only writer)
+```
+
+The JSON and Markdown reports are rendered from the same dictionary, so they cannot disagree. The
+gate (`is_failure`/`exit_code`) has a single definition used by the CLI and all renderers. The JSON
+schema ships inside the package (`reporting/report-v1.schema.json`, printed by `bookish-qa schema`).
+Details: [reports.md](reports.md), [cli.md](cli.md).
+
 ## Exit codes (stable contract)
 
 | Code | Meaning |

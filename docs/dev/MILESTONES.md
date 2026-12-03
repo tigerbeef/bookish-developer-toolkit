@@ -46,7 +46,11 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] Closing review: explicit manifest nesting limit (ADR-038), output-safety/hashing-budget/incompleteness re-review, privacy and secrets audit
 
 ## M5 — Reports and CLI
-- [ ] JSON schema + Markdown renderer; golden-file tests; full CLI
+- [x] JSON report (schema v1, packaged, `bookish-qa schema`) and Markdown report; one report model; single gate definition
+- [x] `--format` and `--output` (safe, never overwrites); help with examples and exit codes; `docs/reports.md`, `docs/cli.md`
+- [x] Golden files, schema, property, regression, security and CLI tests; targeted mutation pass (qa-evidence/M5.md)
+- [x] Committed locally on `m5/reporting-cli`, cut from the CI-verified M4 commit 5e7d0b3
+- [ ] CI for M5 (not pushed; awaiting authorization)
 
 ## M6 — Hardening and docs
 - [ ] README/user docs, self-scan in CI, cross-platform evidence, v0.1.0 candidate (not released)

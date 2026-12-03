@@ -1,8 +1,10 @@
 """Command-line entry point.
 
-Commands: ``scan <directory | zip>`` (read-only; optional ``--config`` and ``--manifest``) and
-``manifest generate <directory | zip> --output FILE`` (the only command that writes, and only the
-one new file it is told to create). Nothing is sent over the network.
+Commands: ``scan <directory | zip>`` (read-only; optional ``--config``, ``--manifest``,
+``--format text|json|markdown`` and ``--output FILE``), ``manifest generate <directory | zip>
+--output FILE`` and ``schema`` (prints the JSON report schema). The only files ever created are
+the single new manifest or report file the user names with ``--output``; nothing is overwritten and
+nothing is sent over the network.
 """
 
 from __future__ import annotations
@@ -20,10 +22,13 @@ from bookish_qa.config_file import FAIL_ON_VALUES, LoadedConfig, load_config
 from bookish_qa.errors import BookishError
 from bookish_qa.manifest_gen import build_manifest
 from bookish_qa.models import Severity
-from bookish_qa.reporting import render_text
+from bookish_qa.reporting import exit_code, render_json, render_markdown, render_text
+from bookish_qa.reporting.schema import report_schema_text
 from bookish_qa.reporting.text import sanitize
 from bookish_qa.safeout import write_new_file
 from bookish_qa.scanner import scan_path
+
+FORMATS = ("text", "json", "markdown")
 
 # Exit-code contract (documented in docs/architecture.md).
 EXIT_OK = 0
@@ -46,6 +51,23 @@ def _size(text: str) -> int:
         raise argparse.ArgumentTypeError(str(exc)) from None
 
 
+_EPILOG = """Scans are read-only and never extract archives. Nothing is sent over the network.
+
+examples:
+  bookish-qa scan ./product
+  bookish-qa scan bundle.zip --format json --output report.json
+  bookish-qa scan ./product --manifest manifest.json --require-complete
+  bookish-qa manifest generate ./product --output manifest.json
+  bookish-qa schema
+
+exit codes:
+  0  no finding at or above --fail-on (and complete, with --require-complete)
+  1  findings at or above --fail-on, or incomplete with --require-complete
+  2  usage error or invalid configuration
+  3  unreadable input, refused output path, or internal error
+"""
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level argument parser."""
     parser = argparse.ArgumentParser(
@@ -54,9 +76,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Local-first quality assurance for digital products, templates, ebooks, "
             "software packages and downloadable bundles."
         ),
-        epilog=(
-            "Scans are read-only and never extract archives. Nothing is sent over the network."
-        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=_EPILOG,
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
@@ -116,6 +137,25 @@ def build_parser() -> argparse.ArgumentParser:
         type=_size,
         metavar="SIZE",
         help="BQ007: flag files larger than SIZE bytes (suffix K, M or G allowed)",
+    )
+    scan.add_argument(
+        "--format",
+        choices=FORMATS,
+        default="text",
+        help="report format: text (default, for terminals), json (versioned schema, see "
+        "'bookish-qa schema') or markdown",
+    )
+    scan.add_argument(
+        "--output",
+        metavar="FILE",
+        help="write the report to this new file instead of standard output. The file must not "
+        "exist (nothing is overwritten), must be outside the scanned input, and its directory "
+        "must already exist",
+    )
+    sub.add_parser(
+        "schema",
+        help="print the JSON Schema of the JSON report",
+        description="Print the version-1 JSON Schema of 'scan --format json' to standard output.",
     )
     manifest = sub.add_parser(
         "manifest",
@@ -179,9 +219,21 @@ def _run_scan(args: argparse.Namespace) -> int:
     except BookishError as exc:
         _error(str(exc))
         return EXIT_INPUT
-    sys.stdout.write(render_text(result, fail_on, require_complete=require_complete))
-    failed = result.should_fail(fail_on) or (require_complete and not result.complete)
-    return EXIT_FINDINGS if failed else EXIT_OK
+    renderers = {"text": render_text, "json": render_json, "markdown": render_markdown}
+    report = renderers[args.format](result, fail_on, require_complete=require_complete)
+    code = exit_code(result, fail_on, require_complete)
+    if args.output:
+        try:
+            write_new_file(args.output, report.encode("utf-8"), protected=[args.path])
+        except BookishError as exc:
+            _error(str(exc))
+            return EXIT_INPUT
+        name = sanitize(os.path.basename(os.path.abspath(args.output)))
+        verdict = "FAIL" if code else "PASS"
+        sys.stdout.write(f"Wrote {args.format} report to {name} (result: {verdict})\n")
+    else:
+        sys.stdout.write(report)
+    return EXIT_FINDINGS if code else EXIT_OK
 
 
 def _run_generate(args: argparse.Namespace) -> int:
@@ -207,6 +259,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help(sys.stdout)
         return EXIT_USAGE
     try:
+        if args.command == "schema":
+            sys.stdout.write(report_schema_text())
+            return EXIT_OK
         if args.command == "manifest":
             if args.manifest_command is None:
                 _error("manifest: choose an action (generate)")

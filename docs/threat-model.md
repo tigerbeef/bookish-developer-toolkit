@@ -19,14 +19,15 @@ M1–M6 and each will map to tests (see `docs/dev/MILESTONES.md`). Status after 
 
 ## 2. Output safety (all writes are explicit and opt-in)
 
-**Status (M4): implemented in `bookish_qa/safeout.py`, the only module that creates files. `scan` never
-writes; the only writer is `manifest generate --output FILE`.** Refusals exit with code 3 and leave
+**Status (M5): implemented in `bookish_qa/safeout.py`, the only module that creates files. `scan` writes
+only when `--output FILE` is given (the report), and `manifest generate --output FILE` writes the
+manifest; both go through the same writer and rules.** Refusals exit with code 3 and leave
 nothing behind. Platform notes: the Windows path is exercised by the local suite and by CI; the POSIX
 path (descriptor-relative, `O_NOFOLLOW`) runs in CI only, and its tests are skipped on Windows (KL-054).
 
 | ID | Requirement | M4 status |
 |---|---|---|
-| O-01 | `scan` writes nothing. The only write is `manifest generate --output`, and the destination is always explicit. | Implemented; an invariant test fails if any module other than `safeout` creates files or any module other than the CLI imports it. |
+| O-01 | `scan` writes nothing unless `--output FILE` is passed. The only writes are `manifest generate --output` and `scan --output` (the report), and the destination is always explicit. | Implemented; an invariant test fails if any module other than `safeout` creates files or any module other than the CLI imports it. |
 | O-02 | **No overwrite.** Existing output paths are refused. | Implemented, **stricter than designed: there is no `--force`**. The pre-check, the exclusive temp file and the non-replacing publish (`os.link` on POSIX, `os.rename` on Windows) all refuse an existing target, so a creation race cannot replace a file either. |
 | O-03 | **Never write over a source.** | Implemented (the output may not equal, or be inside, the source; compared after resolving case and short names). |
 | O-04 | **Never write inside the scan target.** | Implemented: refused with "the output location is inside the scanned directory". For a ZIP source the output may not be the archive itself. |
@@ -47,6 +48,17 @@ path (descriptor-relative, `O_NOFOLLOW`) runs in CI only, and its tests are skip
 | M-02 | Manifest paths are validated as relative, `/`-separated, traversal-free names; duplicates and self-references are rejected (BQ206). Nothing in a manifest is ever opened by path: entries are only compared with the inventory. | Implemented |
 | M-03 | The total hashing budget is never exceeded: each read is limited to the listed size, so total bytes read are at most `hash_total_bytes` (KL-050). A file that grows or changes during hashing is reported unhashed. | Implemented |
 | M-04 | An inspection that could not verify the manifest (missing, invalid, unreadable) or could not hash a file is reported INCOMPLETE, never as a clean pass. | Implemented |
+
+## 2b. Reports (new in M5)
+
+| ID | Threat | Mitigation |
+|---|---|---|
+| R-01 | Terminal injection through file names or messages (escape sequences, OSC titles, bidirectional overrides) | Text: every dynamic string passes `sanitize()`. JSON: pure ASCII, every control and non-ASCII character is a `\uXXXX` escape. Markdown: sanitized, then placed in a code span. Tested with hostile names in all formats. |
+| R-02 | Markdown/HTML/link injection into issues, PRs or wikis (fake headings, links, images, autolinks, raw HTML, table-cell breaks) | Untrusted text appears only inside code spans with a fence longer than any backtick run; tables contain only tool-produced numbers. Property test against an independent CommonMark code-span reader plus fixed hostile cases. |
+| R-03 | Disclosure of local paths, usernames, configuration or manifest locations, or file contents | Reports contain only scan-root-relative paths, the target base name and tool text; tests scan a temporary directory and assert that its absolute path, the manifest and configuration locations and file contents never appear in any format. Residual: a hostile file name can itself contain text such as a username (KL-063). |
+| R-04 | Report output overwriting or planting files | `scan --output` uses `safeout` (no overwrite, never inside the scanned directory or over the scanned archive, no symlinked parents, atomic publish). |
+| R-05 | Non-reproducible or ambiguous reports | Deterministic ordering, sorted keys, no timestamps; completeness and the gate result are explicit fields; tests check the JSON verdict against the process exit code. |
+| R-06 | A consumer trusting report strings | Documented: report strings are untrusted data ([reports.md](reports.md)). |
 
 ## 3. Input traversal safety
 

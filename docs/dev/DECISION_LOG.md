@@ -175,3 +175,19 @@ Format: context → decision → consequences. Status: Accepted unless noted.
 - **Decision:** a manifest nested deeper than 8 levels (the schema needs 3) is rejected as BQ201 by a linear pre-scan that ignores bracket characters inside JSON strings, before `json.loads` runs. The `RecursionError` handler remains as defence in depth.
 - **Why:** CI showed Python 3.14's `json` parses 100,000-level nesting without `RecursionError`, so safety had depended on interpreter behaviour. The limit is now ours and identical on every supported version.
 - **Cost:** about 1 s per 11.6 MB (KL-061). Tests: the guard fires before `json.loads` (monkeypatched to fail), exact boundary, bracket characters inside strings do not count.
+
+## ADR-039 - One report dictionary, many renderers; one gate definition
+- **Decision:** `reporting.data.build_report` produces a plain dictionary (findings re-sorted by `Finding.sort_key`, counts, completeness, verdict). JSON and Markdown are rendered from it; `is_failure`/`exit_code` is the only definition of the gate and is used by the CLI, the text report and the JSON `result` block.
+- **Why:** two formats built separately drift (different counts, order or verdict). Tests assert the JSON verdict equals the process exit code for every combination of `--fail-on` and `--require-complete`.
+
+## ADR-040 - JSON report v1: closed schema, deterministic, ASCII, packaged
+- **Decision:** `schema = "bookish-qa-report"`, `schema_version = 1`, every object closed (`additionalProperties: false`), sorted keys, two-space indent, `ensure_ascii`, trailing LF, no timestamps. The schema file ships in the package and `bookish-qa schema` prints it. Tests validate reports with a small in-repo validator (no dependency) that is itself tested against deliberately broken documents.
+- **Why:** reproducible CI artefacts and diffs; a closed schema lets consumers reject unknown versions; ASCII escaping makes the document safe to print even though names are untrusted. A full third-party validator would add a development dependency for little gain (KL-065).
+
+## ADR-041 - Markdown: untrusted text only inside code spans
+- **Decision:** names, paths, messages, hints and reasons are sanitised (control, bidirectional and unassigned characters and lone surrogates become visible escapes) and placed in code spans with a fence longer than any backtick run; tables contain only integers; headings and labels are fixed text.
+- **Why:** backslash-escaping Markdown is renderer-dependent and easy to get wrong (autolinks, raw HTML, reference definitions). A code span is inert in every CommonMark renderer. Trade-off: messages are not formatted text (KL-064). Property tests round-trip arbitrary text through an independent code-span reader; hypothesis found and fixed two edge cases (empty text, all-space text).
+
+## ADR-042 - `scan --output` reuses `safeout`; format and output are CLI-only
+- **Decision:** `scan --output FILE` writes the rendered report with `safeout.write_new_file(protected=[input])` (no overwrite, never inside the scanned directory or over the scanned archive). Stdout then carries a single confirmation line. `--format`/`--output` are not configurable in the TOML file. The M4 invariant is narrowed, not removed: only the CLI imports `safeout`, `scan` calls it exactly once and only under `if args.output:`.
+- **Why:** one writer, one set of rules, already verified on three platforms. A shared configuration file must not be able to choose where reports are written. Exit codes are identical with and without `--output`; a refused output path is exit 3.

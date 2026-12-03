@@ -1,0 +1,88 @@
+{
+  "disabled_rules": [
+    "BQ005",
+    "BQ008"
+  ],
+  "findings": [
+    {
+      "hint": "Remove it from the release.",
+      "message": "Sensitive file name '.env\u001b[31m' (contents were not read).\n# Injected",
+      "path": "x/.env\u001b[31m\n# Injected\u202e",
+      "rule_id": "BQ004",
+      "severity": "error"
+    },
+    {
+      "hint": null,
+      "message": "Scan-level problem.",
+      "path": null,
+      "rule_id": "BQ201",
+      "severity": "error"
+    },
+    {
+      "hint": null,
+      "message": "SHA-256 differs from the manifest.",
+      "path": "a.txt",
+      "rule_id": "BQ204",
+      "severity": "error"
+    },
+    {
+      "hint": "Add content.",
+      "message": "Empty file (0 bytes).",
+      "path": "b|c`d.txt",
+      "rule_id": "BQ001",
+      "severity": "warning"
+    },
+    {
+      "hint": "Remove it.",
+      "message": "Empty directory.",
+      "path": "docs",
+      "rule_id": "BQ002",
+      "severity": "info"
+    }
+  ],
+  "inspection": {
+    "complete": false,
+    "incomplete_reasons": [
+      "2 files could not be hashed, so hash-based checks are partial"
+    ]
+  },
+  "inventory": {
+    "directories": 1,
+    "files": 2,
+    "links": 1,
+    "other": 0
+  },
+  "manifest": {
+    "declared_files": 1,
+    "status": "loaded"
+  },
+  "result": {
+    "exit_code": 1,
+    "fail_on": "warning",
+    "passed": false,
+    "require_complete": true
+  },
+  "schema": "bookish-qa-report",
+  "schema_version": 1,
+  "summary": {
+    "by_rule": {
+      "BQ001": 1,
+      "BQ002": 1,
+      "BQ004": 1,
+      "BQ201": 1,
+      "BQ204": 1
+    },
+    "errors": 3,
+    "info": 1,
+    "total": 5,
+    "warnings": 1
+  },
+  "target": {
+    "kind": "directory",
+    "name": "product"
+  },
+  "tool": {
+    "name": "bookish-qa",
+    "version": "{{VERSION}}"
+  }
+}

@@ -6,6 +6,9 @@ judged. The file is untrusted input: it must be an existing regular file (links 
 most 64 KiB, strict UTF-8, valid TOML, and it is checked against a closed schema. Unknown tables or
 keys, wrong types, out-of-range values and duplicate keys are all errors (exit code 2).
 
+The report format and output file (`--format`, `--output`) are command-line only and cannot be set in a
+configuration file, so a shared configuration cannot redirect where reports are written.
+
 Precedence: built-in defaults, then the file, then command-line options (`--require`, `--allow`,
 `--max-file-size`, `--manifest`, `--fail-on`, `--require-complete/--no-require-complete`). A
 command-line list replaces the file's list; it does not extend it.
