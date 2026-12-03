@@ -50,7 +50,7 @@ No push, PyPI publish or public release happens without explicit authorization.
 - [x] `--format` and `--output` (safe, never overwrites); help with examples and exit codes; `docs/reports.md`, `docs/cli.md`
 - [x] Golden files, schema, property, regression, security and CLI tests; targeted mutation pass (qa-evidence/M5.md)
 - [x] Committed locally on `m5/reporting-cli`, cut from the CI-verified M4 commit 5e7d0b3
-- [ ] CI for M5 (not pushed; awaiting authorization)
+- [x] CI for M5 (run 47017073565 on ed5d411: 14/14 jobs passed; 3 OS x Python 3.11-3.14, lint/type-check, build)
 
 ## M6 — Hardening and docs
 - [ ] README/user docs, self-scan in CI, cross-platform evidence, v0.1.0 candidate (not released)
