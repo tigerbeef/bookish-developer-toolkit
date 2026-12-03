@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tigerbeef/bookish-developer-toolkit/schemas/bookish-qa-report-v1.json",
+  "title": "Bookish QA report, schema version 1",
+  "description": "Output of 'bookish-qa scan --format json'. All strings that come from the scanned product (target name, paths, messages, hints, reasons) are untrusted data.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "schema_version", "tool", "target", "inspection", "inventory", "manifest",
+    "disabled_rules", "findings", "summary", "result"
+  ],
+  "properties": {
+    "schema": { "const": "bookish-qa-report" },
+    "schema_version": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "bookish-qa" },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string", "description": "Base name only; never an absolute path." },
+        "kind": { "enum": ["directory", "zip"] }
+      }
+    },
+    "inspection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["complete", "incomplete_reasons"],
+      "properties": {
+        "complete": { "type": "boolean" },
+        "incomplete_reasons": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files", "directories", "links", "other"],
+      "properties": {
+        "files": { "type": "integer", "minimum": 0 },
+        "directories": { "type": "integer", "minimum": 0 },
+        "links": { "type": "integer", "minimum": 0 },
+        "other": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "manifest": {
+      "description": "null when no manifest was requested.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "declared_files"],
+          "properties": {
+            "status": { "enum": ["loaded", "missing", "invalid"] },
+            "declared_files": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "disabled_rules": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^BQ[0-9]{3}$" }
+    },
+    "findings": {
+      "type": "array",
+      "description": "Ordered by severity (error, warning, info), then rule_id, path, message.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_id", "severity", "path", "message", "hint"],
+        "properties": {
+          "rule_id": { "type": "string", "pattern": "^BQ[0-9]{3}$" },
+          "severity": { "enum": ["error", "warning", "info"] },
+          "path": { "type": ["string", "null"], "description": "Scan-root-relative; null for scan-level findings." },
+          "message": { "type": "string" },
+          "hint": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["errors", "warnings", "info", "total", "by_rule"],
+      "properties": {
+        "errors": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 },
+        "info": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 },
+        "by_rule": {
+          "type": "object",
+          "propertyNames": { "pattern": "^BQ[0-9]{3}$" },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fail_on", "require_complete", "passed", "exit_code"],
+      "properties": {
+        "fail_on": { "enum": ["error", "warning", "info", "never"] },
+        "require_complete": { "type": "boolean" },
+        "passed": { "type": "boolean" },
+        "exit_code": { "enum": [0, 1] }
+      }
+    }
+  }
+}

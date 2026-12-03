@@ -1,0 +1,38 @@
+{
+  "disabled_rules": [],
+  "findings": [],
+  "inspection": {
+    "complete": true,
+    "incomplete_reasons": []
+  },
+  "inventory": {
+    "directories": 1,
+    "files": 1,
+    "links": 0,
+    "other": 0
+  },
+  "manifest": null,
+  "result": {
+    "exit_code": 0,
+    "fail_on": "error",
+    "passed": true,
+    "require_complete": false
+  },
+  "schema": "bookish-qa-report",
+  "schema_version": 1,
+  "summary": {
+    "by_rule": {},
+    "errors": 0,
+    "info": 0,
+    "total": 0,
+    "warnings": 0
+  },
+  "target": {
+    "kind": "directory",
+    "name": "product"
+  },
+  "tool": {
+    "name": "bookish-qa",
+    "version": "{{VERSION}}"
+  }
+}
